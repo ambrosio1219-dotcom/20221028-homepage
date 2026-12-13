@@ -2,7 +2,7 @@
 {% block title %}{{ item['brand'] }} {{ item['name'] }} · GUITAR GALLERY{% endblock %}
 
 {% block content %}
-<article class="detail">
+<article class="detail" data-accent="{{ item['brand']|lower }}">
     <div class="inner">
         <p class="breadcrumb">
             <a href="{{ url_for('index') }}">전시관</a> &nbsp;/&nbsp; {{ item['category'] }}
@@ -33,6 +33,22 @@
                         <dd>{{ item['brand'] }}</dd>
                     </div>
                 </dl>
+
+                {% if tone %}
+                <!-- 기타·베이스 소리: js/tone.js 가 data-voice 에 맞는 소리를 계산해 들려준다 -->
+                <div class="tone" data-voice="{{ tone.id }}">
+                    <p class="tone-feel">{{ tone.feel }}</p>
+                    <div class="tone-player">
+                        <button type="button" class="tone-play" aria-pressed="false">
+                            <span class="tone-icon" aria-hidden="true"></span>
+                            <span class="tone-label">소리 들어 보기</span>
+                        </button>
+                        <canvas class="tone-wave" aria-hidden="true"></canvas>
+                        <span class="tone-time">0:00</span>
+                    </div>
+                    <p class="tone-setup">{{ tone.setup }}</p>
+                </div>
+                {% endif %}
             </div>
         </div>
 
@@ -45,12 +61,23 @@
                 <h2>소개</h2>
                 <p>{{ item['summary']|tips }}</p>
 
-                <h2>이 기타의 특징</h2>
+                <h2>이 {{ kind }}의 특징</h2>
                 <ul class="features">
                     {% for f in features %}
                         <li>{{ f|tips }}</li>
                     {% endfor %}
                 </ul>
+
+                {% if tone %}
+                <h2 class="tone-head">소리에서 들어 볼 점</h2>
+                <ul class="features">
+                    {% for p in tone.points %}
+                        <li>{{ p|tips }}</li>
+                    {% endfor %}
+                </ul>
+                <p class="tone-note">녹음한 소리가 아니라, 이 {{ kind }}의 픽업 위치와 종류, 나무, 어울리는 앰프를 브라우저가 계산해 만든 소리입니다.
+                    휴대폰 스피커처럼 작은 스피커에서는 낮은 소리가 잘 들리지 않을 수 있습니다.</p>
+                {% endif %}
             </section>
 
             <aside class="spec reveal" style="--d: 1">
@@ -81,4 +108,7 @@
         </nav>
     </div>
 </article>
+{% if tone %}
+<script src="{{ url_for('assets', folder='js', filename='tone.js') }}"></script>
+{% endif %}
 {% endblock %}

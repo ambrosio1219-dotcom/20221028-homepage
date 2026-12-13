@@ -37,6 +37,10 @@
             </nav>
 
             <div class="auth">
+                <!-- 배경 음악 (bgm.js). 음악이 나오는 동안 막대 네 개가 오르내린다 -->
+                <button type="button" class="bgm-toggle" aria-label="배경 음악" aria-pressed="false" title="배경 음악 켜기">
+                    <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                </button>
                 <button type="button" class="theme-toggle" aria-label="밝은 화면 / 어두운 화면 바꾸기" title="다크 모드">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
@@ -96,10 +100,13 @@
             </div>
 
             <p class="copy">&copy; 2026 Guitar Gallery · 중간고사 과제</p>
+            <p class="bgm-credit">배경 음악: 이 사이트를 위해 만든 느린 블루스 (기타 · 베이스 · 드럼 모두 코드로 합성)</p>
             {% block footer_note %}{% endblock %}
         </div>
     </footer>
 
     <script src="{{ url_for('assets', folder='js', filename='main.js') }}"></script>
+    <script src="{{ url_for('assets', folder='js', filename='bgm.js') }}"
+            data-src="{{ url_for('assets', folder='audio', filename='bgm.mp3') }}"></script>
 </body>
 </html>

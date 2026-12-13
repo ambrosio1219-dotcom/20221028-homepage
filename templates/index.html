@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+{% block title %}GUITAR GALLERY · 전시관{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="inner hero-inner">
+        <div class="hero-text">
+            <p class="eyebrow line">Exhibition&nbsp;&nbsp;·&nbsp;&nbsp;2026</p>
+            <h1>다섯 공방이 만든<br><em>{{ total }}</em>대의 기타와 베이스</h1>
+            <p class="lead">
+                PRS, Fender, Gibson의 기타와 Fender, Fodera, Lakland의 베이스. 같은 줄 악기를 서로 다른 방식으로 풀어낸
+                다섯 회사의 악기를 전시실별로 나누어 모았습니다. 나무의 결, 몸통의 생김새, 픽업 하나의 차이를 천천히 들여다보세요.
+            </p>
+            <div class="hero-btns">
+                <a class="btn-fill big" href="#gallery">전시 보기</a>
+                <a class="btn-line big" href="{{ url_for('store_map') }}">관람 안내</a>
+            </div>
+            <ul class="hero-meta">
+                <li><b>{{ total }}</b>Works</li>
+                <li><b>{{ categories|length - 1 }}</b>Rooms</li>
+                <li><b>Free</b>Admission</li>
+            </ul>
+        </div>
+    </div>
+
+    <a class="scroll-cue" href="#gallery" aria-label="전시실로 내려가기">Scroll</a>
+</section>
+
+<!-- 전시 작품 이름이 천천히 흘러가는 띠 (같은 줄을 두 번 이어 붙여 끊김 없이 돈다) -->
+<div class="marquee" aria-hidden="true">
+    <div class="track">
+        {% for _ in range(2) %}
+        <p>
+            {% for g in guitars %}
+                <span data-accent="{{ g['brand']|lower }}"><i>{{ g['brand'] }}</i>{{ g['name'] }}</span>
+            {% endfor %}
+        </p>
+        {% endfor %}
+    </div>
+</div>
+
+{% if featured %}
+<!-- 오늘의 전시: 날짜가 바뀔 때마다 한 대씩 돌아가며 크게 보여 준다 (app.py 의 index) -->
+<section class="featured" data-accent="{{ featured['brand']|lower }}">
+    <div class="inner">
+        <div class="featured-box">
+            <a class="featured-photo reveal" href="{{ url_for('guitar', guitar_id=featured['id']) }}">
+                <img src="{{ featured['image'] }}" alt="{{ featured['brand'] }} {{ featured['name'] }}" loading="lazy">
+            </a>
+
+            <div class="featured-text reveal" style="--d: 1">
+                <p class="eyebrow line">Today's Pick</p>
+                <h2>오늘의 전시</h2>
+                <p class="brand">{{ featured['brand'] }}</p>
+                <h3>{{ featured['name'] }}</h3>
+                <p class="tagline">{{ featured['tagline'] }}</p>
+                <p class="summary">{{ featured['summary'] }}</p>
+
+                {% if featured_tone %}
+                <div class="tone" data-voice="{{ featured_tone.id }}">
+                    <p class="tone-feel">{{ featured_tone.feel }}</p>
+                    <div class="tone-player">
+                        <button type="button" class="tone-play" aria-pressed="false">
+                            <span class="tone-icon" aria-hidden="true"></span>
+                            <span class="tone-label">소리 들어 보기</span>
+                        </button>
+                        <canvas class="tone-wave" aria-hidden="true"></canvas>
+                        <span class="tone-time">0:00</span>
+                    </div>
+                </div>
+                {% endif %}
+
+                <a class="featured-more" href="{{ url_for('guitar', guitar_id=featured['id']) }}">전시 자세히 보기 →</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- 처음 보는 사람을 위한 안내 (기타 안내 페이지의 세 부분으로 바로 간다) -->
+<section class="teaser">
+    <div class="inner">
+        <div class="reveal">
+            <p class="eyebrow">For Beginners</p>
+            <h2>기타가 처음이라면</h2>
+            <p class="teaser-lead">전시를 보기 전에 생김새와 낯선 말을 먼저 알아 두면 훨씬 재미있게 볼 수 있습니다.</p>
+        </div>
+        <!-- 카드 자체의 움직임(transform)과 겹치지 않게 떠오르기 연출은 바깥 칸에 준다 -->
+        <div class="teaser-grid">
+            <div class="reveal">
+                <a class="teaser-card" href="{{ url_for('guide') }}#parts">
+                    <span class="num">01</span>
+                    <h3>기타의 생김새</h3>
+                    <p>헤드부터 노브까지, 부위별 이름과 하는 일</p>
+                    <span class="go">보러 가기 →</span>
+                </a>
+            </div>
+            <div class="reveal" style="--d: 1">
+                <a class="teaser-card" href="{{ url_for('guide') }}#terms">
+                    <span class="num">02</span>
+                    <h3>용어 풀이</h3>
+                    <p>험버커, 마호가니, 선버스트… 낯선 말을 쉽게</p>
+                    <span class="go">보러 가기 →</span>
+                </a>
+            </div>
+            <div class="reveal" style="--d: 2">
+                <a class="teaser-card" href="{{ url_for('guide') }}#history">
+                    <span class="num">03</span>
+                    <h3>브랜드 이야기</h3>
+                    <p>1902년부터 이어진 다섯 회사의 역사</p>
+                    <span class="go">보러 가기 →</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="gallery" id="gallery">
+    <div class="inner">
+        <div class="section-head reveal">
+            <p class="eyebrow">The Collection</p>
+            <h2>전시실</h2>
+            <div class="filter">
+                {% for c in categories %}
+                    <a href="{{ url_for('index', category=c) }}#gallery"
+                       class="{% if c == current %}on{% endif %}"{% if c != '전체' %} data-accent="{{ accents[c] }}"{% endif %}>{{ c }}</a>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% set roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'] %}
+        {% for room in rooms %}
+        <div class="room" data-accent="{{ room.accent }}">
+            <div class="room-head reveal">
+                <span class="room-numeral">{{ roman[loop.index0] if loop.index0 < 10 else loop.index }}</span>
+                <p class="room-no">Room {{ '%02d'|format(loop.index) }}&nbsp;&nbsp;·&nbsp;&nbsp;{{ room.kind }}&nbsp;&nbsp;·&nbsp;&nbsp;{{ room['items']|length }} Works</p>
+                <h3>{{ room.brand }}</h3>
+                <p class="room-intro">{{ room.intro }}</p>
+            </div>
+
+            <div class="grid">
+                {% for g in room["items"] %}
+                <div class="reveal" style="--d: {{ loop.index0 % 5 }}">
+                    <a class="card" href="{{ url_for('guitar', guitar_id=g['id']) }}">
+                        <div class="thumb">
+                            <img src="{{ g['image'] }}" alt="{{ g['brand'] }} {{ g['name'] }}" loading="lazy">
+                            <span class="no">No. {{ '%02d'|format(loop.index) }}</span>
+                            <span class="view">View</span>
+                        </div>
+                        <div class="info">
+                            <h4>{{ g['name'] }}</h4>
+                            <p class="tagline">{{ g['tagline'] }}</p>
+                        </div>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+            <p class="empty">해당하는 전시물이 없습니다.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- 들어 보는 전시: 기타 다섯 종류, 베이스 세 종류의 소리를 나란히 (js/tone.js 가 계산해서 들려준다) -->
+<section class="listen">
+    <div class="inner">
+        <div class="reveal">
+            <p class="eyebrow">Listen</p>
+            <h2>들어 보는 전시</h2>
+            <p class="listen-lead">생김새가 다르면 소리도 다릅니다. 기타 다섯 종류와 베이스 세 종류의 소리를 번갈아 눌러 비교해 보세요.</p>
+        </div>
+
+        {% for group_name, group in [('기타', tones), ('베이스', bass_tones)] %}
+        <h3 class="tone-group reveal">{{ group_name }}</h3>
+        <div class="tone-grid{% if group|length == 3 %} three{% endif %}">
+            {% for t in group %}
+            <div class="reveal" style="--d: {{ loop.index0 }}">
+                <div class="tone" data-voice="{{ t.id }}" data-accent="{{ t.brand }}">
+                    <h3>{{ t.name }}</h3>
+                    <p class="tone-feel">{{ t.feel }}</p>
+                    <div class="tone-player">
+                        <button type="button" class="tone-play" aria-pressed="false">
+                            <span class="tone-icon" aria-hidden="true"></span>
+                            <span class="tone-label">소리 들어 보기</span>
+                        </button>
+                        <canvas class="tone-wave" aria-hidden="true"></canvas>
+                        <span class="tone-time">0:00</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+
+        <a class="listen-more" href="{{ url_for('guide') }}#sound">소리마다 무엇이 다른지 자세히 보기 →</a>
+    </div>
+</section>
+
+<!-- 최근 방명록 세 개 -->
+<section class="guestbook">
+    <div class="inner">
+        <div class="reveal">
+            <p class="eyebrow">Guestbook</p>
+            <h2>최근 방명록</h2>
+            <p class="guestbook-lead">관람객이 남긴 이야기입니다. 전시를 보고 느낀 점을 남겨 주세요.</p>
+        </div>
+
+        <div class="note-grid">
+            {% for p in recent_posts %}
+            <div class="reveal" style="--d: {{ loop.index0 }}">
+                <a class="note-card" href="{{ url_for('post_view', post_id=p['id']) }}">
+                    <h3>{{ p['title'] }}</h3>
+                    <p class="note-text">{{ p['content']|replace('\r', '')|replace('\n', ' ')|truncate(80, true, '…', 0) }}</p>
+                    <p class="note-meta">{{ p['nickname'] }} · {{ (p['created']|string)[:10] }}{% if p['comment_count'] %} · 댓글 {{ p['comment_count'] }}{% endif %}</p>
+                </a>
+            </div>
+            {% else %}
+            <p class="note-empty reveal">아직 남겨진 글이 없습니다. 첫 번째 방명록을 남겨 주세요.</p>
+            {% endfor %}
+        </div>
+
+        <div class="guestbook-btns">
+            <a class="btn-fill big" href="{{ url_for('write') }}">방명록 남기기</a>
+            <a class="btn-line big" href="{{ url_for('board') }}">전체 보기</a>
+        </div>
+    </div>
+</section>
+
+<script src="{{ url_for('assets', folder='js', filename='tone.js') }}"></script>
+{% endblock %}
+
+{% block footer_note %}
+<!-- 수정 확인용 날짜 (메인 화면에만 나온다) -->
+<p class="footer-note">12월 14일</p>
+{% endblock %}

@@ -6,10 +6,11 @@
     <div class="inner">
         <p class="eyebrow">Guide</p>
         <h1>기타가 처음이라면</h1>
-        <p class="lead">기타의 생김새와 전시 설명에 자주 나오는 말, 세 회사가 걸어온 길을 정리했습니다.
+        <p class="lead">기타의 생김새와 전시 설명에 자주 나오는 말, 다섯 회사가 걸어온 길을 정리했습니다.
             먼저 읽고 전시를 보면 훨씬 많은 것이 보입니다.</p>
         <nav class="filter guide-nav">
             <a href="#parts">기타의 생김새</a>
+            <a href="#sound">소리 비교</a>
             <a href="#terms">용어 풀이</a>
             <a href="#history">브랜드 이야기</a>
         </nav>
@@ -135,11 +136,52 @@
     </div>
 </section>
 
-<!-- 02. 용어 풀이 -->
+<!-- 02. 소리 비교: 기타 다섯 종류, 베이스 세 종류의 소리를 나란히 들어 본다 (js/tone.js) -->
+<section class="guide-sec" id="sound">
+    <div class="inner narrow">
+        <div class="guide-head reveal">
+            <p class="eyebrow">02 · Sound</p>
+            <h2>소리 비교</h2>
+            <p class="lead">생김새가 다르면 소리도 다릅니다. 픽업의 위치와 종류, 몸통의 나무와 구조,
+                그 악기와 어울리는 앰프까지 맞춰 기타 다섯 종류, 베이스 세 종류의 소리를 만들었습니다. 번갈아 눌러 비교해 보세요.</p>
+        </div>
+
+        {% for group_name, tones in tone_groups %}
+        <h3 class="tone-group reveal">{{ group_name }}</h3>
+        <div class="tone-list">
+            {% for t in tones %}
+            <div class="tone reveal" data-voice="{{ t.id }}" data-accent="{{ t.brand }}">
+                <h3>{{ t.name }}</h3>
+                <p class="tone-feel">{{ t.feel }}</p>
+                <div class="tone-player">
+                    <button type="button" class="tone-play" aria-pressed="false">
+                        <span class="tone-icon" aria-hidden="true"></span>
+                        <span class="tone-label">소리 들어 보기</span>
+                    </button>
+                    <canvas class="tone-wave" aria-hidden="true"></canvas>
+                    <span class="tone-time">0:00</span>
+                </div>
+                <p class="tone-setup">{{ t.setup }}</p>
+                {% if t.examples %}
+                <p class="tone-links">전시물:
+                    {% for g in t.examples %}<a href="{{ url_for('guitar', guitar_id=g['id']) }}">{{ g['name'] }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+                </p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+
+        <p class="tone-note">녹음한 소리가 아니라 브라우저가 계산해 만든 소리입니다.
+            전시물 상세 화면에서는 소리마다 들어 볼 점을 함께 설명합니다.</p>
+    </div>
+</section>
+
+<!-- 03. 용어 풀이 -->
 <section class="guide-sec" id="terms">
     <div class="inner">
         <div class="guide-head reveal">
-            <p class="eyebrow">02 · Words</p>
+            <p class="eyebrow">03 · Words</p>
             <h2>용어 풀이</h2>
             <p class="lead">전시 설명에 나오는 말을 묶어서 정리했습니다.
                 상세 페이지에서는 점선 밑줄이 있는 말을 누르면 바로 볼 수 있습니다.</p>
@@ -161,13 +203,13 @@
     </div>
 </section>
 
-<!-- 03. 브랜드 이야기 -->
+<!-- 04. 브랜드 이야기 -->
 <section class="guide-sec" id="history">
     <div class="inner narrow">
         <div class="guide-head reveal">
-            <p class="eyebrow">03 · History</p>
+            <p class="eyebrow">04 · History</p>
             <h2>브랜드 이야기</h2>
-            <p class="lead">전시실의 세 회사가 언제 어떤 기타를 내놓았는지 연도순으로 정리했습니다.</p>
+            <p class="lead">전시실의 다섯 회사가 언제 어떤 기타와 베이스를 내놓았는지 연도순으로 정리했습니다.</p>
         </div>
 
         <ol class="timeline">
@@ -186,4 +228,5 @@
         <a class="btn-fill big" href="{{ url_for('index') }}#gallery">전시 보러 가기</a>
     </div>
 </section>
+<script src="{{ url_for('assets', folder='js', filename='tone.js') }}"></script>
 {% endblock %}
