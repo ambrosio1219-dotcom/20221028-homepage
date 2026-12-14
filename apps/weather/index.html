@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- 문서 형식이 HTML5임을 브라우저에 알립니다 -->
+<html lang="ko">
+<!-- 문서 언어를 한국어로 지정합니다 -->
+<head>
+  <!-- 문자 인코딩을 UTF-8로 지정하여 한글이 깨지지 않게 합니다 -->
+  <meta charset="UTF-8" />
+  <!-- 모바일 화면 너비에 맞게 표시되도록 설정합니다 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 브라우저 탭에 표시되는 제목입니다 -->
+  <title>간단 날씨</title>
+  <!-- 디자인을 담당하는 CSS 파일을 불러옵니다 -->
+  <link rel="stylesheet" href="style.css" />
+  <!-- 전시관 라운지용: 전시관과 같은 글꼴·색을 덧씌우고, 밝은/어두운 모드를 전시관에 맞춘다 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="gallery.css" />
+  <script src="../theme.js"></script>
+</head>
+<body>
+  <!-- 앱 전체를 감싸는 영역입니다 -->
+  <main class="app">
+    <!-- 사이트 제목 영역입니다 -->
+    <h1 class="app__title">간단 날씨</h1>
+
+    <!-- 장소 검색 영역 (PRD 3번 기능) -->
+    <section class="search" aria-label="장소 검색">
+      <!-- 검색어를 입력하고 제출하는 폼입니다 -->
+      <form id="search-form" class="search__form" novalidate>
+        <!-- 검색창: 도시나 장소 이름을 입력합니다 -->
+        <input id="search-input" class="search__input" type="text"
+               placeholder="도시 이름을 입력하세요 (예: 서울, Tokyo)" autocomplete="off" />
+        <!-- 검색 실행 버튼입니다 -->
+        <button class="btn" type="submit">검색</button>
+      </form>
+      <!-- 검색 결과 목록이 표시될 자리입니다 -->
+      <ul id="search-results" class="search__results" hidden></ul>
+    </section>
+
+    <!-- 상태 안내 영역: 로딩/오류/권한 거부 메시지가 표시됩니다 (PRD 5번 기능) -->
+    <section id="status-box" class="status" role="status" aria-live="polite" hidden>
+      <!-- 안내 문구가 들어갈 자리입니다 -->
+      <p id="status-message" class="status__message"></p>
+      <!-- 다시 시도 버튼 (오류일 때만 보입니다) -->
+      <button id="retry-button" class="btn btn--secondary" type="button" hidden>다시 시도</button>
+    </section>
+
+    <!-- 현재 날씨 표시 영역 (PRD 1, 2번 기능) -->
+    <section id="weather-card" class="weather" aria-label="현재 날씨" hidden>
+      <!-- 장소 이름이 표시됩니다 -->
+      <h2 id="weather-place" class="weather__place"></h2>
+      <!-- 날씨 상태를 나타내는 이모지 아이콘입니다 -->
+      <div id="weather-icon" class="weather__icon" aria-hidden="true"></div>
+      <!-- 현재 기온이 표시됩니다 -->
+      <p id="weather-temp" class="weather__temp"></p>
+      <!-- 날씨 상태를 쉬운 말로 표시합니다 -->
+      <p id="weather-desc" class="weather__desc"></p>
+      <!-- 우산 필요 여부 등 추가 안내가 표시됩니다 -->
+      <p id="weather-tip" class="weather__tip"></p>
+      <!-- 세부 정보(체감온도, 습도, 바람 등)가 들어갈 목록입니다 -->
+      <ul id="weather-details" class="weather__details"></ul>
+    </section>
+  </main>
+
+  <!-- 동작을 담당하는 JavaScript 파일을 불러옵니다 (화면이 그려진 뒤 실행되도록 맨 아래에 둡니다) -->
+  <script src="app.js"></script>
+</body>
+</html>

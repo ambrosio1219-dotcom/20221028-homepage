@@ -1,0 +1,100 @@
+/* =====================================================================
+ * 전시관(GUITAR GALLERY) 라운지에 넣으면서 덧씌운 디자인
+ * 원래 style.css 는 그대로 두고, 색·글꼴·모서리만 전시관과 맞춘다.
+ * 밝은/어두운 모드는 ../theme.js 가 html 에 data-theme 를 붙여 정한다.
+ * ===================================================================== */
+:root {
+  --color-bg: #f4f4f1;
+  --color-card: #ffffff;
+  --color-text: #111111;
+  --color-sub: #4d4d48;
+  --color-primary: #111111;
+  --color-error: #c0392b;
+  --radius: 0;
+  --g-line: rgba(17, 17, 17, 0.12);
+  --g-line-mid: rgba(17, 17, 17, 0.26);
+  --g-on-primary: #ffffff;
+  --g-hover: rgba(17, 17, 17, 0.04);
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #1a1917;
+  --color-card: #1e1c1a;
+  --color-text: #ece6dc;
+  --color-sub: #b9b2a6;
+  --color-primary: #ece6dc;
+  --color-error: #ef8a73;
+  --g-line: rgba(236, 230, 220, 0.12);
+  --g-line-mid: rgba(236, 230, 220, 0.26);
+  --g-on-primary: #121110;
+  --g-hover: rgba(236, 230, 220, 0.05);
+}
+
+body {
+  font-family: "IBM Plex Sans KR", "Malgun Gothic", sans-serif;
+  word-break: keep-all;
+}
+
+.app__title {
+  font-size: 1.3rem;
+  letter-spacing: 0.04em;
+}
+
+.search__input {
+  background: var(--color-card);
+  color: var(--color-text);
+  border: 1px solid var(--g-line-mid);
+  border-radius: 0;
+}
+
+.search__input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+.btn {
+  color: var(--g-on-primary);
+  border-radius: 0;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.btn--secondary {
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--g-line-mid);
+}
+
+.search__results {
+  border: 1px solid var(--g-line);
+}
+
+.search__result-button {
+  color: var(--color-text);
+  font-family: inherit;
+  border-bottom-color: var(--g-line);
+}
+
+.search__result-button:hover {
+  background: var(--g-hover);
+}
+
+.status {
+  border: 1px solid var(--g-line);
+}
+
+/* 날씨 카드: 전시관 소리 카드처럼 윗선만 진하게 */
+.weather {
+  border: 1px solid var(--g-line);
+  border-top: 2px solid var(--color-primary);
+  box-shadow: none;
+}
+
+.weather__tip {
+  color: var(--color-text);
+}
+
+.weather__details li {
+  padding: 10px 4px;
+  border-top: 1px solid var(--g-line);
+}

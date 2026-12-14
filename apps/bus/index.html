@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<!--
+  경기도 버스 도착정보 조회
+  - 도착 정보: 공공데이터포털 「경기도_버스도착정보 조회」 (경기도 버스정보시스템 GBIS)
+  - 인증키는 js/config.js 에 넣습니다. 이 파일은 GitHub에 올라가지 않도록 .gitignore 에 적어 두었습니다.
+  - 정류소 "이름" 검색은 공공데이터포털에서 「경기도_정류소 조회」 활용신청까지 해야 동작합니다.
+    (신청 전에는 정류소 ID 9자리로 조회할 수 있습니다)
+
+  파일 구성
+    index.html          화면 뼈대
+    css/style.css       디자인
+    js/config.js        인증키 (직접 만드는 파일, config.example.js 참고)
+    js/api.js           공공데이터 API 호출 + 받은 자료 정리
+    js/storage.js       최근 본 정류소·정렬 방식 저장 (localStorage)
+    js/render.js        화면에 목록·카드 그리기
+    js/app.js           화면 전환, 버튼 동작, 자동 새로고침
+-->
+<html lang="ko">
+<head>
+  <!-- 한글이 깨지지 않도록 UTF-8로 지정합니다 -->
+  <meta charset="UTF-8" />
+  <!-- 휴대폰 화면 너비에 맞춰 보이게 합니다 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- 휴대폰 브라우저 주소창 색 -->
+  <meta name="theme-color" content="#1864ab" />
+  <title>경기 버스 도착정보</title>
+  <!-- Pretendard 글꼴 (불러오지 못하면 기기 기본 글꼴로 표시) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- 전시관 라운지용: 전시관과 같은 글꼴·색을 덧씌우고, 밝은/어두운 모드를 전시관에 맞춘다 -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="css/gallery.css" />
+  <script src="../theme.js"></script>
+</head>
+<body>
+
+  <!-- ===== 맨 위: 제목 + 검색창 (스크롤해도 위에 붙어 있음) ===== -->
+  <header class="top">
+    <div class="top__inner">
+      <a href="#" class="top__title">
+        <!-- 버스 그림 -->
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="3" width="16" height="15" rx="3" />
+          <path d="M4 11h16M8 21v-3M16 21v-3" />
+          <circle cx="8" cy="14.5" r="1" fill="currentColor" />
+          <circle cx="16" cy="14.5" r="1" fill="currentColor" />
+        </svg>
+        경기 버스 도착정보
+      </a>
+
+      <form id="search-form" class="search" role="search">
+        <label for="search-input" class="sr-only">정류소 이름 또는 정류소 ID</label>
+        <input id="search-input" class="search__input" type="search"
+               placeholder="정류소 이름 또는 ID 9자리" autocomplete="off" enterkeyhint="search" />
+        <button type="submit" class="search__btn" aria-label="검색">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </header>
+
+  <main class="page">
+
+    <!-- 인증키(config.js)가 없을 때 나오는 안내 -->
+    <section id="setup-notice" class="notice notice--error" hidden>
+      <h2 class="notice__title">인증키가 없어요</h2>
+      <p><code>js</code> 폴더에 <code>config.js</code> 파일을 만들고 공공데이터포털에서 받은 인증키를 넣어 주세요.
+         (<code>js/config.example.js</code>를 복사해서 쓰면 돼요)</p>
+    </section>
+
+    <!-- ===== 화면 1. 정류소 검색 ===== -->
+    <section id="search-view" aria-label="정류소 검색">
+
+      <!-- 검색 중 / 결과 없음 / 오류 안내 -->
+      <p id="search-status" class="status" role="status" aria-live="polite" hidden></p>
+
+      <!-- 정류소 검색 결과 -->
+      <ul id="result-list" class="station-list" hidden></ul>
+
+      <!-- 정류소 조회 API 활용신청이 안 되어 있을 때 나오는 안내 -->
+      <section id="station-api-notice" class="notice" hidden>
+        <h2 class="notice__title">정류소 이름 검색은 아직 쓸 수 없어요</h2>
+        <p>지금 인증키는 <strong>버스도착정보 조회</strong>만 신청되어 있어요.
+           공공데이터포털에서 <strong>「경기도_정류소 조회」</strong>도 활용신청하면 같은 키로 이름 검색이 돼요.
+           (신청 후 반영까지 조금 걸릴 수 있어요)</p>
+        <p>그전까지는 <strong>정류소 ID 9자리</strong>를 입력하면 도착 정보를 볼 수 있어요.</p>
+        <button type="button" class="btn btn--line" data-station="202000005">예시 정류소 ID 202000005 보기</button>
+      </section>
+
+      <!-- 최근 본 정류소 (이 브라우저에만 저장) -->
+      <section id="recent-block" class="block" hidden>
+        <div class="block__head">
+          <h2 class="block__title">최근 본 정류소</h2>
+          <button id="recent-clear" type="button" class="text-btn">모두 지우기</button>
+        </div>
+        <ul id="recent-list" class="station-list"></ul>
+      </section>
+
+      <!-- 사용법 -->
+      <section class="block guide">
+        <h2 class="block__title">이렇게 쓰세요</h2>
+        <ol class="guide__steps">
+          <li>정류소 이름(예: 수원역)이나 <strong>정류소 ID 9자리</strong>를 입력하고 검색해요.</li>
+          <li>정류소를 고르면 버스마다 도착 예정 시간이 나와요.</li>
+          <li>도착 정보는 <strong>30초마다</strong> 저절로 새로 고쳐져요.</li>
+        </ol>
+        <button type="button" class="btn btn--line" data-station="202000005">예시 정류소 ID 202000005 보기</button>
+      </section>
+    </section>
+
+    <!-- ===== 화면 2. 정류소 도착 정보 (처음엔 숨김) ===== -->
+    <section id="arrival-view" aria-labelledby="station-name" hidden>
+
+      <!-- 정류소 이름 + 돌아가기 -->
+      <div class="station">
+        <button id="back-btn" type="button" class="icon-btn" aria-label="검색 화면으로 돌아가기">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+        <div class="station__text">
+          <h1 id="station-name" class="station__name" tabindex="-1"></h1>
+          <p id="station-meta" class="station__meta"></p>
+        </div>
+      </div>
+
+      <!-- 기준 시각 · 정렬 · 새로고침 -->
+      <div class="toolbar">
+        <p id="updated-at" class="toolbar__time"></p>
+        <div class="toolbar__actions">
+          <div class="segment" role="group" aria-label="정렬">
+            <button type="button" class="segment__btn" data-sort="time" aria-pressed="true">도착순</button>
+            <button type="button" class="segment__btn" data-sort="route" aria-pressed="false">번호순</button>
+          </div>
+          <button id="refresh-btn" type="button" class="icon-btn icon-btn--line" aria-label="새로고침">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 불러오는 중 / 정보 없음 / 오류 안내 -->
+      <div id="arrival-status" class="status" role="status" aria-live="polite" hidden>
+        <p id="arrival-message" class="status__text"></p>
+        <button id="retry-btn" type="button" class="btn btn--line" hidden>다시 시도</button>
+      </div>
+
+      <!-- 버스 노선별 도착 정보 카드 -->
+      <ul id="bus-list" class="bus-list"></ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>도착 정보: 경기도 버스정보시스템(GBIS) · 공공데이터포털<br />
+       실제 도착 시간은 교통 상황에 따라 다를 수 있어요.</p>
+  </footer>
+
+  <!-- 순서가 중요합니다: 인증키 → API → 저장 → 화면 그리기 → 실행 -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

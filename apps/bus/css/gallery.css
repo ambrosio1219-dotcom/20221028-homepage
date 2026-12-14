@@ -1,0 +1,74 @@
+/* =====================================================================
+ * 전시관(GUITAR GALLERY) 라운지에 넣으면서 덧씌운 디자인
+ * 원래 style.css 는 그대로 두고, 색·글꼴·모서리만 전시관과 맞춘다.
+ * 버스 종류 색(빨강=직행좌석, 초록=일반 …)은 정보라서 그대로 둔다.
+ * 밝은/어두운 모드는 ../../theme.js 가 html 에 data-theme 를 붙여 정한다.
+ * ===================================================================== */
+:root[data-theme] {
+  --bg: #f4f4f1;
+  --surface: #ffffff;
+  --surface-2: #ecebe7;
+  --ink: #111111;
+  --ink-2: #4d4d48;
+  --ink-3: #6b6b65;
+  --line: rgba(17, 17, 17, 0.12);
+  --top-bg: #111111;
+  --top-ink: #ffffff;
+  --primary: #111111;
+  --primary-soft: rgba(17, 17, 17, 0.06);
+  --g-on-primary: #ffffff;
+  --soon: #c0392b;
+  --warn: #b45309;
+  --warn-soft: #f8ede0;
+  --error: #c0392b;
+  --error-soft: #f9eae7;
+  --radius: 0;
+}
+
+:root[data-theme="dark"] {
+  --bg: #121110;
+  --surface: #1e1c1a;
+  --surface-2: #2a2825;
+  --ink: #ece6dc;
+  --ink-2: #b9b2a6;
+  --ink-3: #948d82;
+  --line: rgba(236, 230, 220, 0.12);
+  --top-bg: #1a1917;
+  --top-ink: #ece6dc;
+  --primary: #ece6dc;
+  --primary-soft: rgba(236, 230, 220, 0.08);
+  --g-on-primary: #121110;
+  --soon: #ef8a73;
+  --warn: #e2a45a;
+  --warn-soft: #2b2219;
+  --error: #ef8a73;
+  --error-soft: #2b1c18;
+}
+
+body {
+  font-family: "IBM Plex Sans KR", "Malgun Gothic", sans-serif;
+  word-break: keep-all;
+}
+
+/* 맨 위 막대: 아래에 가는 선 하나로 전시관 머리말처럼 */
+.top {
+  border-bottom: 1px solid var(--line);
+}
+
+.search {
+  border-radius: 0;
+}
+
+.btn {
+  border-radius: 0;
+  color: var(--g-on-primary);
+}
+
+.btn--line {
+  color: var(--primary);
+}
+
+.segment,
+.segment__btn {
+  border-radius: 0;
+}

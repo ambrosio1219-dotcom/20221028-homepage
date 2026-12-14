@@ -9,14 +9,15 @@ Flask + SQLite 로 만든 전시 형태의 홈페이지
     브라우저에서 http://127.0.0.1:5000 접속
 """
 
+import json
 import os
 import re
 import sqlite3
 from datetime import date
 from functools import wraps
 
-from flask import (Flask, flash, g, redirect, render_template, request,
-                   send_from_directory, session, url_for)
+from flask import (Flask, Response, abort, flash, g, redirect, render_template,
+                   request, send_from_directory, session, url_for)
 from markupsafe import Markup, escape
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -39,10 +40,25 @@ app = Flask(__name__, static_folder=None)
 app.secret_key = "midterm-guitar-gallery-secret-key"
 
 
-# 맨 위 폴더를 통째로 열면 app.py 나 gallery.db 까지 내려받을 수 있으므로 네 폴더만 연다
-@app.route("/<any(css, js, img, audio):folder>/<path:filename>")
+# 맨 위 폴더를 통째로 열면 app.py 나 gallery.db 까지 내려받을 수 있으므로 정해 둔 폴더만 연다
+# (apps 폴더는 라운지에 걸어 둔 작은 앱 네 개)
+@app.route("/<any(css, js, img, audio, apps):folder>/<path:filename>")
 def assets(folder, filename):
-    return send_from_directory(os.path.join(BASE_DIR, folder), filename)
+    # 사전비의 단어 목록(words.js)은 4MB 가 넘어서, 한 번 받으면 하루 동안 다시 받지 않게 한다
+    max_age = 86400 if filename.endswith("words.js") else None
+    return send_from_directory(os.path.join(BASE_DIR, folder), filename, max_age=max_age)
+
+
+# 버스 앱의 공공데이터포털 인증키.
+# 키가 든 파일(apps/bus/js/config.js)은 깃허브에 올리지 않으므로,
+# 배포 서버(Vercel)에서는 환경 변수 BUS_API_KEY 에 넣어 둔 키로 같은 내용을 만들어 준다.
+@app.route("/apps/bus/js/config.js")
+def bus_config():
+    key = os.environ.get("BUS_API_KEY", "").strip()
+    if not key and os.path.exists(os.path.join(BASE_DIR, "apps", "bus", "js", "config.js")):
+        return send_from_directory(os.path.join(BASE_DIR, "apps", "bus", "js"), "config.js", max_age=0)
+    body = "window.BUS_API_KEY = %s;\n" % json.dumps(key)
+    return Response(body, mimetype="text/javascript", headers={"Cache-Control": "no-store"})
 
 
 # ------------------------------------------------------------------
@@ -587,7 +603,7 @@ def index():
                            featured_tone=tone_of(featured) if featured else None,
                            tones=[dict(TONES[k], id=k) for k in TONE_ORDER],
                            bass_tones=[dict(TONES[k], id=k) for k in BASS_TONE_ORDER],
-                           recent_posts=recent_posts)
+                           recent_posts=recent_posts, lounge=LOUNGE)
 
 
 BRAND_INTRO = {
@@ -778,6 +794,148 @@ def guitar(guitar_id):
 @app.route("/map")
 def store_map():
     return render_template("map.html")
+
+
+# ------------------------------------------------------------------
+# 라운지: 수업 과제로 만든 작은 앱 네 개를 휴대폰 액자에 담아 건다
+# ------------------------------------------------------------------
+# src 는 액자(iframe) 안에 띄울 앱 주소, image 는 카드에 쓰는 화면 사진(366x446)
+LOUNGE = [
+    {
+        "slug": "weather",
+        "name": "간단 날씨",
+        "eng": "Weather",
+        "tagline": "전시 보러 가는 날, 우산이 필요할까",
+        "made": "11주차",
+        "kind": "날씨",
+        "source": "Open-Meteo",
+        "src": "/apps/weather/index.html",
+        "image": "/img/lounge/weather.jpg",
+        "restyled": True,
+        "summary": "지금 있는 곳의 날씨를 저절로 찾아 보여 주고, 도시 이름으로 다른 곳의 날씨도 찾아볼 수 있는 앱입니다. "
+                   "기온과 날씨 그림, 체감온도·습도·바람·강수확률을 카드 한 장에 모았고, "
+                   "비 올 확률이 50% 이상이면 우산을 챙기라고 알려 줍니다.",
+        "features": [
+            "처음 열면 위치 사용을 물어보고, 허락하면 지금 있는 곳의 날씨를 바로 보여 줌",
+            "도시 이름(예: 서울, Tokyo)으로 검색해서 다른 곳의 날씨 보기",
+            "비 올 확률이 50% 이상이면 우산 안내",
+            "위치를 막았거나 인터넷이 끊겼을 때도 무엇을 하면 되는지 쉬운 말로 안내",
+        ],
+        "howto": "위치 사용을 허락하거나, 위쪽 검색창에 도시 이름을 넣어 보세요.",
+        "specs": [
+            ("만든 때", "11주차 과제"),
+            ("날씨 자료", "Open-Meteo (인증키 없이 무료)"),
+            ("장소 이름", "Open-Meteo 지오코딩, BigDataCloud"),
+            ("만든 도구", "HTML · CSS · JavaScript"),
+            ("라운지에서 바꾼 것", "색과 글꼴을 전시관에 맞춤, 다크 모드"),
+        ],
+    },
+    {
+        "slug": "bus",
+        "name": "경기 버스 도착정보",
+        "eng": "Bus Arrival",
+        "tagline": "정류소에 들어올 버스를 실시간으로",
+        "made": "12주차",
+        "kind": "교통",
+        "source": "공공데이터포털",
+        "src": "/apps/bus/index.html",
+        "image": "/img/lounge/bus.jpg",
+        "restyled": True,
+        "summary": "경기도 버스정보시스템의 공공데이터로, 정류소에 곧 들어올 버스와 남은 시간을 보여 주는 앱입니다. "
+                   "버스 종류마다 색을 달리하고, 좌석버스는 빈자리 수를, 일반버스는 혼잡도를 함께 보여 줍니다. "
+                   "남은 시간은 1초마다 줄어들고, 도착 정보는 30초마다 저절로 새로 고쳐집니다.",
+        "features": [
+            "정류소 ID 9자리로 도착 정보 보기 (이름 검색은 「경기도_정류소 조회」 활용신청 뒤에 됨)",
+            "버스 종류별 색 표시와 빈자리 · 혼잡도 · 저상버스 표시",
+            "도착순 · 번호순 정렬, 최근 본 정류소 기억",
+            "남은 시간은 1초마다, 도착 정보는 30초마다 새로 고침",
+        ],
+        "howto": "앱 안의 '예시 정류소 ID 202000005 보기' 단추를 누르면 바로 도착 정보가 나옵니다.",
+        "specs": [
+            ("만든 때", "12주차 과제"),
+            ("버스 자료", "공공데이터포털 「경기도_버스도착정보 조회」"),
+            ("인증키", "필요 (깃허브에 올리지 않고 따로 보관)"),
+            ("만든 도구", "HTML · CSS · JavaScript (역할별 파일 5개)"),
+            ("라운지에서 바꾼 것", "색과 글꼴을 전시관에 맞춤, 다크 모드"),
+        ],
+    },
+    {
+        "slug": "cinema",
+        "name": "영화 예매",
+        "eng": "Cinema",
+        "tagline": "극장 앱 두 개를 한 화면에",
+        "made": "11주차",
+        "kind": "예매",
+        "source": "KOBIS",
+        "src": "/apps/cinema/index.html",
+        "image": "/img/lounge/cinema.jpg",
+        "restyled": False,
+        "summary": "CGV와 메가박스 앱 화면을 참고해 따라 만든 영화 예매 앱입니다. 위쪽 로고를 누르면 두 극장의 화면이 서로 바뀝니다. "
+                   "영화와 극장, 날짜, 시간을 고르고 인원과 좌석을 정해 결제하면 모바일 티켓이 나옵니다. "
+                   "상영작과 관객 수는 영화진흥위원회(KOBIS)의 2026년 11월 15일 박스오피스 자료를 썼습니다.",
+        "features": [
+            "위쪽 로고를 누르면 CGV ↔ 메가박스 화면 바꾸기",
+            "영화 · 시간 → 인원 · 좌석 → 결제 → 예매 완료(모바일 티켓)로 이어지는 4단계 예매",
+            "예매 내역은 이 브라우저에만 저장 (실제 결제는 일어나지 않음)",
+            "파일 하나(index.html)에 화면 · 디자인 · 동작을 모두 담음",
+        ],
+        "howto": "아래 탭의 '예매'를 눌러 영화 한 편을 끝까지 예매해 보세요.",
+        "specs": [
+            ("만든 때", "11주차 과제"),
+            ("상영작 자료", "KOBIS 일일 박스오피스 (2026.11.15)"),
+            ("시간표 · 좌석 · 가격", "화면을 채우기 위한 예시값"),
+            ("만든 도구", "HTML · CSS · JavaScript (파일 1개)"),
+            ("라운지에서 바꾼 것", "없음 (극장 앱을 따라 만든 작품이라 원래 색 그대로)"),
+        ],
+    },
+    {
+        "slug": "rain",
+        "name": "사전비",
+        "eng": "Dictionary Rain",
+        "tagline": "국어사전 단어가 비처럼 쏟아지는 타자 게임",
+        "made": "9주차",
+        "kind": "게임",
+        "source": "국어사전 35만 단어",
+        "src": "/apps/rain/index.html",
+        "image": "/img/lounge/rain.jpg",
+        "restyled": False,
+        "summary": "국어사전에서 뽑은 단어가 화면 위에서 떨어지고, 바닥에 닿기 전에 그 단어를 쳐서 없애는 한글 타자 게임입니다. "
+                   "연달아 맞힐수록 점수 배율이 오르고, 10단어마다 레벨이 올라 단어가 더 길고 빨라집니다. "
+                   "게임이 끝나면 놓친 단어를 눌러 표준국어대사전에서 뜻을 찾아볼 수 있습니다.",
+        "features": [
+            "떨어지는 단어를 치고 Enter 나 Space 로 맞히기",
+            "💣 화면 싹쓸이 · ❄️ 4초 얼리기 · 💖 체력 +1 아이템",
+            "5콤보마다 점수 배율이 올라 최대 ×8, 10단어마다 레벨 업",
+            "놓친 단어는 표준국어대사전 뜻풀이로 연결",
+        ],
+        "howto": "액자 안을 한 번 누른 뒤 START 를 누르세요. 키보드로 치는 게임이라 컴퓨터에서 하기 좋습니다.",
+        "specs": [
+            ("만든 때", "9주차 과제"),
+            ("단어", "한국어 단어 목록 2~7글자 35만여 개 (korean_wordlist)"),
+            ("뜻 찾기", "표준국어대사전"),
+            ("만든 도구", "HTML · CSS · JavaScript, canvas"),
+            ("라운지에서 바꾼 것", "없음 (게임 화면 그대로)"),
+        ],
+    },
+]
+LOUNGE_BY_SLUG = {a["slug"]: a for a in LOUNGE}
+
+
+@app.route("/lounge")
+def lounge():
+    return render_template("lounge.html", apps=LOUNGE)
+
+
+@app.route("/lounge/<slug>")
+def lounge_app(slug):
+    item = LOUNGE_BY_SLUG.get(slug)
+    if item is None:
+        abort(404)
+    i = LOUNGE.index(item)
+    prev_item = LOUNGE[i - 1] if i > 0 else None
+    next_item = LOUNGE[i + 1] if i + 1 < len(LOUNGE) else None
+    return render_template("lounge_app.html", item=item, no=i + 1,
+                           prev_item=prev_item, next_item=next_item)
 
 
 # ------------------------------------------------------------------

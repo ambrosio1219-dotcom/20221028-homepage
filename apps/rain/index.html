@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>사전비 — Dictionary Rain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07020f;
+    --pink: #ff2e88;
+    --cyan: #00f0ff;
+    --yellow: #ffe14d;
+    --violet: #9b5cff;
+    --red: #ff2e63;
+    --ink: #f4ecff;
+    --muted: #a495c4;
+    --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+    --display: 'Black Han Sans', 'IBM Plex Sans KR', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: 'IBM Plex Sans KR', system-ui, sans-serif;
+  }
+  #app { height: 100dvh; display: flex; flex-direction: column; }
+  #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  canvas { position: absolute; top: 0; left: 0; display: block; }
+
+  /* CRT 주사선 */
+  #app::after {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px);
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 14px 16px; pointer-events: none; transition: opacity .3s;
+  }
+  [data-state="start"] #hud { opacity: 0; }
+  .lbl { font-family: var(--mono); font-size: 11px; letter-spacing: .2em; color: var(--muted); }
+  .num {
+    font-family: var(--mono); font-size: 30px; font-weight: 700; line-height: 1.1;
+    font-variant-numeric: tabular-nums; text-shadow: 0 0 14px var(--cyan);
+  }
+  .hud-c { text-align: center; }
+  .hud-c .num { text-shadow: 0 0 14px var(--pink); }
+  .lvbar { width: 90px; height: 4px; margin: 6px auto 0; background: rgba(255, 255, 255, .12); border-radius: 2px; overflow: hidden; }
+  .lvbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .25s; }
+  .combo {
+    margin-top: 4px; font-family: var(--display); font-size: 20px; color: var(--yellow);
+    text-shadow: 0 0 12px rgba(255, 225, 77, .8); opacity: 0; transition: opacity .2s;
+  }
+  .combo.on { opacity: 1; }
+  .combo.pop { animation: pop .22s ease-out; }
+  .combo span { font-family: var(--mono); font-size: 14px; color: var(--pink); margin-left: 4px; }
+  @keyframes pop { 0% { transform: scale(1.5); } 100% { transform: scale(1); } }
+  .hud-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .hp { font-size: 22px; letter-spacing: 2px; }
+  .hp span { color: var(--red); text-shadow: 0 0 10px var(--red); }
+  .hp span.off { color: #3a2a4a; text-shadow: none; }
+  #mute {
+    pointer-events: auto; cursor: pointer; font-size: 16px; line-height: 1;
+    background: rgba(20, 8, 40, .7); color: var(--ink);
+    border: 1px solid rgba(155, 92, 255, .5); border-radius: 6px; padding: 5px 8px;
+  }
+
+  /* 오버레이 */
+  .overlay {
+    position: absolute; inset: 0; z-index: 10;
+    display: flex; padding: 16px; overflow-y: auto;
+    background: radial-gradient(ellipse at center, rgba(7, 2, 15, .55), rgba(7, 2, 15, .85));
+    backdrop-filter: blur(2px);
+  }
+  .hidden { display: none !important; }
+  .panel { margin: auto; width: 100%; max-width: 580px; text-align: center; }
+  .tag { font-family: var(--mono); font-size: 12px; letter-spacing: .35em; color: var(--cyan); text-shadow: 0 0 10px var(--cyan); }
+
+  .glitch {
+    position: relative; display: inline-block; margin: 6px 0 0;
+    font-family: var(--display); font-weight: 400; line-height: 1;
+    font-size: clamp(72px, 20vw, 150px); color: #fff;
+    text-shadow: 0 0 18px var(--pink), 0 0 50px var(--pink);
+  }
+  .glitch::before, .glitch::after { content: attr(data-text); position: absolute; inset: 0; }
+  .glitch::before { color: var(--cyan); clip-path: inset(0 0 55% 0); animation: g1 2.6s infinite steps(1); text-shadow: none; }
+  .glitch::after { color: var(--pink); clip-path: inset(55% 0 0 0); animation: g2 3.1s infinite steps(1); text-shadow: none; }
+  @keyframes g1 {
+    0%, 86%, 100% { transform: translate(-3px, 0); }
+    88% { transform: translate(-10px, -2px); clip-path: inset(12% 0 58% 0); }
+    92% { transform: translate(7px, 1px); clip-path: inset(40% 0 30% 0); }
+  }
+  @keyframes g2 {
+    0%, 80%, 100% { transform: translate(3px, 0); }
+    83% { transform: translate(10px, 2px); clip-path: inset(62% 0 8% 0); }
+    90% { transform: translate(-6px, -1px); clip-path: inset(30% 0 45% 0); }
+  }
+  .glitch.small { font-size: clamp(44px, 12vw, 80px); }
+  .sub { font-family: var(--mono); font-size: 14px; letter-spacing: .5em; color: var(--pink); margin: 6px 0 22px; }
+  .loaded { font-size: 16px; color: var(--muted); margin-bottom: 26px; }
+  .loaded b { font-family: var(--mono); font-size: 22px; color: var(--yellow); text-shadow: 0 0 10px rgba(255, 225, 77, .7); }
+
+  .btn {
+    font-family: var(--display); font-size: 28px; letter-spacing: .05em;
+    padding: 14px 48px; color: #07020f; cursor: pointer;
+    background: linear-gradient(90deg, var(--cyan), var(--pink));
+    border: none; border-radius: 999px;
+    box-shadow: 0 0 24px rgba(255, 46, 136, .6), 0 0 60px rgba(0, 240, 255, .25);
+    animation: breathe 1.8s ease-in-out infinite;
+  }
+  .btn:hover { filter: brightness(1.15); }
+  .btn:active { transform: scale(.97); }
+  @keyframes breathe { 50% { box-shadow: 0 0 34px rgba(255, 46, 136, .9), 0 0 80px rgba(0, 240, 255, .4); } }
+  .press { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  kbd {
+    font-family: var(--mono); font-size: 12px; color: var(--ink);
+    border: 1px solid rgba(155, 92, 255, .6); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
+  }
+  .how {
+    list-style: none; padding: 14px 18px; margin: 26px 0 0; text-align: left;
+    font-size: 14px; line-height: 2; color: #d8ccef;
+    background: rgba(20, 8, 40, .6); border: 1px solid rgba(155, 92, 255, .3); border-radius: 10px;
+  }
+  .best { margin-top: 16px; font-family: var(--mono); font-size: 13px; letter-spacing: .2em; color: var(--muted); }
+  .best b { color: var(--yellow); }
+
+  .newbest {
+    font-family: var(--display); font-size: 22px; color: var(--yellow); margin-top: 8px;
+    text-shadow: 0 0 16px var(--yellow); animation: blink .6s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: .35; } }
+  .final { font-family: var(--mono); font-weight: 700; font-size: 64px; margin: 6px 0 16px; text-shadow: 0 0 20px var(--cyan); }
+  .final small { font-family: 'IBM Plex Sans KR'; font-size: 20px; color: var(--muted); margin-left: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 18px; }
+  .stats div { background: rgba(20, 8, 40, .7); border: 1px solid rgba(155, 92, 255, .3); border-radius: 8px; padding: 10px 4px; }
+  .stats b { display: block; font-family: var(--mono); font-size: 20px; color: #fff; }
+  .stats span { font-size: 12px; color: var(--muted); }
+  .chips-title { font-size: 13px; color: var(--muted); margin: 12px 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; min-height: 10px; }
+  .chips a {
+    font-size: 14px; text-decoration: none; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid; transition: background .15s;
+  }
+  .chips a.miss { color: #ff8fab; border-color: rgba(255, 46, 99, .5); }
+  .chips a.hit { color: #8ff7ff; border-color: rgba(0, 240, 255, .45); }
+  .chips a:hover { background: rgba(255, 255, 255, .08); }
+  .chips .none { font-size: 13px; color: #6f628c; }
+  #over .btn { margin-top: 24px; }
+
+  #pause .panel { font-family: var(--display); font-size: 48px; text-shadow: 0 0 20px var(--violet); cursor: pointer; }
+  #pause .panel small { display: block; font-family: 'IBM Plex Sans KR'; font-size: 15px; color: var(--muted); margin-top: 8px; }
+
+  /* 입력창 */
+  #bar {
+    display: flex; justify-content: center;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: #0c0418; border-top: 1px solid rgba(255, 46, 136, .45);
+    box-shadow: 0 -10px 30px rgba(255, 46, 136, .15);
+  }
+  .inwrap { position: relative; width: 100%; max-width: 560px; }
+  .inwrap::before {
+    content: '>'; position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+    font-family: var(--mono); font-size: 20px; font-weight: 700; color: var(--pink); pointer-events: none;
+  }
+  #inp {
+    width: 100%; font: 600 22px 'IBM Plex Sans KR', sans-serif; color: #fff; text-align: center;
+    background: #140828; border: 2px solid var(--violet); border-radius: 12px;
+    padding: 10px 40px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  #inp::placeholder { color: #6f628c; font-weight: 400; font-size: 17px; }
+  #inp:focus { border-color: var(--cyan); box-shadow: 0 0 20px rgba(0, 240, 255, .45); }
+  #inp.good { border-color: var(--yellow); box-shadow: 0 0 24px rgba(255, 225, 77, .65); }
+  #inp.bad { border-color: var(--red); box-shadow: 0 0 24px rgba(255, 46, 99, .7); animation: shakeX .3s; }
+  @keyframes shakeX { 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+
+  @media (max-width: 520px) {
+    .num { font-size: 24px; }
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .how { font-size: 13px; }
+    .final { font-size: 52px; }
+  }
+</style>
+</head>
+<body>
+<div id="app" data-state="start">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+
+    <div id="hud">
+      <div>
+        <div class="lbl">SCORE</div>
+        <div id="score" class="num">0</div>
+        <div id="comboBox" class="combo"><b id="combo">0</b> COMBO<span id="mult">×1</span></div>
+      </div>
+      <div class="hud-c">
+        <div class="lbl">LEVEL</div>
+        <div id="level" class="num">1</div>
+        <div class="lvbar"><i id="lvbar"></i></div>
+      </div>
+      <div class="hud-r">
+        <div id="hp" class="hp"></div>
+        <button id="mute" type="button" title="소리 켜기/끄기">🔊</button>
+      </div>
+    </div>
+
+    <div id="start" class="overlay">
+      <div class="panel">
+        <div class="tag">KOREAN TYPING ARCADE</div>
+        <h1 class="glitch" data-text="사전비">사전비</h1>
+        <div class="sub">DICTIONARY RAIN</div>
+        <div class="loaded">📚 국어사전 <b id="total">0</b> 단어 장전 완료</div>
+        <button id="btnStart" class="btn" type="button">START ▶</button>
+        <div class="press">또는 <kbd>Enter</kbd></div>
+        <ul class="how">
+          <li>⌨️ 떨어지는 단어를 치고 <kbd>Enter</kbd> 또는 <kbd>Space</kbd></li>
+          <li>💣 화면 싹쓸이 &nbsp;·&nbsp; ❄️ 4초 얼리기 &nbsp;·&nbsp; 💖 체력 +1</li>
+          <li>🔥 5콤보마다 점수 배율 UP (최대 ×8)</li>
+          <li>📈 10단어마다 레벨 업 → 더 길게, 더 빠르게 &nbsp;·&nbsp; <kbd>Esc</kbd> 일시정지</li>
+        </ul>
+        <div class="best">BEST <b id="bestStart">0</b></div>
+      </div>
+    </div>
+
+    <div id="over" class="overlay hidden">
+      <div class="panel">
+        <h2 class="glitch small" data-text="GAME OVER">GAME OVER</h2>
+        <div id="newBest" class="newbest hidden">★ NEW RECORD ★</div>
+        <div class="final"><span id="fScore">0</span><small>점</small></div>
+        <div class="stats">
+          <div><b id="fLevel">1</b><span>레벨</span></div>
+          <div><b id="fCombo">0</b><span>최고 콤보</span></div>
+          <div><b id="fHits">0</b><span>맞힌 단어</span></div>
+          <div><b id="fAcc">—</b><span>정확도</span></div>
+          <div><b id="fSpeed">0</b><span>타/분</span></div>
+        </div>
+        <div class="chips-title">💀 놓친 단어 — 누르면 표준국어대사전에서 뜻 보기</div>
+        <div id="fMissed" class="chips"></div>
+        <div class="chips-title">🏆 털어온 긴 단어</div>
+        <div id="fTyped" class="chips"></div>
+        <button id="btnRetry" class="btn" type="button">다시 털기 ↻</button>
+        <div class="press"><kbd>Enter</kbd> 로 재시작 · BEST <b id="bestOver">0</b></div>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay hidden">
+      <div class="panel">PAUSED<small>Esc · Enter · 클릭으로 계속</small></div>
+    </div>
+  </div>
+
+  <div id="bar">
+    <div class="inwrap">
+      <input id="inp" type="text" lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off"
+             spellcheck="false" enterkeyhint="send" placeholder="단어 입력 → Enter" aria-label="단어 입력">
+    </div>
+  </div>
+</div>
+
+<script src="words.js"></script>
+<script>
+  // ===== 사전 =====
+  const BANK = {};
+  let TOTAL = 0;
+  for (const k in DICT) { BANK[k] = DICT[k].split(' '); TOTAL += BANK[k].length; }
+
+  const $ = id => document.getElementById(id);
+  const app = $('app'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d'), inp = $('inp');
+
+  // ===== 상태 =====
+  const MAX_HP = 5;
+  const ICON = { bomb: '💣', ice: '❄️', heal: '💖' };
+  const COLOR = { normal: '#7df9ff', bomb: '#ffb020', ice: '#8fdcff', heal: '#ff7ad9' };
+
+  let state = 'start';
+  let words = [], parts = [], shards = [], rings = [], floats = [], ban = null;
+  let score = 0, combo = 0, maxCombo = 0, level = 1, hp = MAX_HP, hits = 0, attempts = 0, strokes = 0;
+  let spawnT = 0, iceT = 0, shake = 0, flash = 0, playTime = 0, gridOff = 0, restartAt = 0;
+  let missed = [], typed = [], pendingSubmit = false;
+
+  let best = 0, muted = false;
+  try { best = +localStorage.getItem('dictrain-best') || 0; muted = localStorage.getItem('dictrain-muted') === '1'; } catch (e) {}
+
+  function setState(s) { state = s; app.dataset.state = s; }
+
+  // ===== 화면 크기 =====
+  let W = 0, H = 0, dpr = 1, horizonY = 0, groundY = 0, fs = 22;
+  let bgGrad, floorGrad, sunCanvas, sunR = 0;
+  const stars = Array.from({ length: 90 }, () => ({
+    x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + .4, tw: Math.random() * 2 + .5, ph: Math.random() * 6
+  }));
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = stage.clientWidth; H = stage.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    horizonY = H * .66;
+    groundY = H - 28;
+    fs = Math.round(Math.max(18, Math.min(28, W / 30)));
+
+    bgGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    bgGrad.addColorStop(0, '#05010d');
+    bgGrad.addColorStop(.6, '#1a0633');
+    bgGrad.addColorStop(1, '#3d0a4f');
+    floorGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+    floorGrad.addColorStop(0, '#14021f');
+    floorGrad.addColorStop(1, '#05010d');
+    buildSun();
+    for (const w of words) w.x = Math.max(8, Math.min(w.x, W - w.w - 8));
+  }
+
+  // 신스웨이브 태양 (줄무늬는 미리 그려 둠)
+  function buildSun() {
+    const r = Math.min(W, H) * .2;
+    const c = document.createElement('canvas');
+    c.width = c.height = Math.ceil(r * 2 * dpr);
+    const g = c.getContext('2d');
+    g.scale(dpr, dpr);
+    const grad = g.createLinearGradient(0, 0, 0, r * 2);
+    grad.addColorStop(0, '#ffe66d');
+    grad.addColorStop(.5, '#ff6b9a');
+    grad.addColorStop(1, '#c724b1');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(r, r, r, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 8; i++) g.fillRect(0, r * .7 + i * r * .13, r * 2, 2 + i * 1.5);
+    sunCanvas = c; sunR = r;
+  }
+
+  new ResizeObserver(resize).observe(stage);
+  resize();
+
+  // ===== 사운드 (WebAudio 합성음) =====
+  let ac = null;
+  function ensureAudio() {
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (ac && ac.state === 'suspended') ac.resume();
+  }
+  function tone(freq, dur, type = 'square', vol = .05, slide = 0, delay = 0) {
+    if (muted || !ac) return;
+    const t0 = ac.currentTime + delay;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t0 + dur);
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(t0); o.stop(t0 + dur);
+  }
+  function noise(dur, vol) {
+    if (muted || !ac) return;
+    const len = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    const src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = buf; g.gain.value = vol;
+    src.connect(g).connect(ac.destination);
+    src.start();
+  }
+  const sfx = {
+    hit(c) { const f = 523 * Math.pow(2, Math.min(c, 24) / 12); tone(f, .08, 'square', .045); tone(f * 1.5, .12, 'triangle', .04, 0, .03); },
+    wrong() { tone(150, .2, 'sawtooth', .05, .5); },
+    crash() { tone(240, .4, 'sawtooth', .07, .25); noise(.25, .1); },
+    boom() { noise(.7, .2); tone(110, .6, 'sine', .2, .3); },
+    ice() { [1200, 1600, 2100].forEach((f, i) => tone(f, .3, 'sine', .04, 0, i * .05)); },
+    heal() { [660, 880, 1320].forEach((f, i) => tone(f, .18, 'triangle', .06, 0, i * .06)); },
+    levelup() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, 'square', .04, 0, i * .07)); },
+    over() { [392, 330, 262, 196].forEach((f, i) => tone(f, .35, 'sawtooth', .05, 0, i * .17)); }
+  };
+
+  // ===== 단어 생성 =====
+  function lenRange(lv) {
+    return [[2, 2], [2, 3], [3, 3], [3, 4], [3, 4], [4, 5], [4, 5], [4, 6], [5, 6]][lv - 1] || [5, 7];
+  }
+  const fallSpeed = () => H * Math.min(.055 + level * .011, .2);
+  const spawnGap = () => Math.max(.6, 2.1 - level * .14);
+  const wordFont = () => `600 ${fs}px "IBM Plex Sans KR", sans-serif`;
+
+  function measure(w) {
+    ctx.font = wordFont();
+    w.tw = ctx.measureText(w.text).width;
+    w.iw = w.type === 'normal' ? 0 : fs * 1.25;
+    w.w = w.tw + w.iw + 20;
+  }
+
+  function spawn() {
+    const [a, b] = lenRange(level);
+    let text;
+    for (let t = 0; t < 5; t++) {
+      const arr = BANK[a + (Math.random() * (b - a + 1) | 0)];
+      text = arr[Math.random() * arr.length | 0];
+      if (!words.some(w => w.text === text)) break;
+    }
+    const r = Math.random();
+    const type = r < .025 ? 'bomb' : r < .05 ? 'ice' : (r < .06 && hp < MAX_HP) ? 'heal' : 'normal';
+    const w = { text, type, x: 0, y: -fs, vy: fallSpeed() * (.8 + Math.random() * .4) };
+    measure(w);
+    // 위쪽에서 막 생긴 단어와 겹치지 않게
+    for (let t = 0; t < 10; t++) {
+      w.x = 10 + Math.random() * Math.max(1, W - w.w - 20);
+      if (!words.some(o => o.y < fs * 3 && w.x < o.x + o.w + 16 && w.x + w.w + 16 > o.x)) break;
+    }
+    words.push(w);
+  }
+
+  // ===== 이펙트 =====
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 320;
+      parts.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, life: 1, decay: 1.2 + Math.random(),
+        s: 2 + Math.random() * 3, color: Math.random() < .3 ? '#fff' : color
+      });
+    }
+    if (parts.length > 700) parts.splice(0, parts.length - 700);
+  }
+
+  // 글자 하나하나가 튀어 나가는 효과
+  function shatter(w, color) {
+    ctx.font = wordFont();
+    let x = w.x + 10 + w.iw;
+    for (const ch of w.text) {
+      const cw = ctx.measureText(ch).width;
+      shards.push({
+        ch, x: x + cw / 2, y: w.y, vx: (Math.random() - .5) * 320, vy: -180 - Math.random() * 260,
+        rot: 0, vr: (Math.random() - .5) * 12, life: 1, color
+      });
+      x += cw;
+    }
+  }
+
+  function banner(title, sub, color = '#ff2e88') { ban = { title, sub, color, life: 1.8 }; }
+
+  function inputFx(cls) {
+    inp.classList.remove('good', 'bad');
+    void inp.offsetWidth;
+    inp.classList.add(cls);
+    clearTimeout(inputFx.t);
+    inputFx.t = setTimeout(() => inp.classList.remove(cls), 300);
+  }
+
+  // 두벌식 기준 대략적인 타수 (겹모음·겹받침은 2타)
+  const CJUNG = new Set([9, 10, 11, 14, 15, 16, 19]);
+  const CJONG = new Set([3, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18]);
+  function strokesOf(s) {
+    let n = 0;
+    for (const ch of s) {
+      const c = ch.charCodeAt(0) - 0xAC00;
+      const jung = Math.floor(c / 28) % 21, jong = c % 28;
+      n += 1 + (CJUNG.has(jung) ? 2 : 1) + (jong ? (CJONG.has(jong) ? 2 : 1) : 0);
+    }
+    return n;
+  }
+
+  // ===== 게임 진행 =====
+  function start() {
+    ensureAudio();
+    words = []; parts = []; shards = []; rings = []; floats = [];
+    score = 0; combo = 0; maxCombo = 0; level = 1; hp = MAX_HP; hits = 0; attempts = 0; strokes = 0;
+    spawnT = .4; iceT = 0; shake = 0; flash = 0; playTime = 0;
+    missed = []; typed = []; pendingSubmit = false;
+    setState('play');
+    $('start').classList.add('hidden');
+    $('over').classList.add('hidden');
+    $('pause').classList.add('hidden');
+    inp.value = '';
+    inp.focus();
+    banner('LEVEL 1', '2글자 단어로 몸풀기', '#00f0ff');
+    sfx.levelup();
+    updateHud();
+  }
+
+  function submit() {
+    const v = inp.value.replace(/\s/g, '');
+    inp.value = '';
+    if (state !== 'play' || !v) return;
+    attempts++;
+    let target = null;
+    for (const w of words) if (w.text === v && (!target || w.y > target.y)) target = w;
+    if (target) { hit(target, false); inputFx('good'); }
+    else wrong();
+  }
+
+  function hit(w, viaBomb) {
+    const i = words.indexOf(w);
+    if (i >= 0) words.splice(i, 1);
+    const mult = Math.min(1 + Math.floor(combo / 5), 8);
+    const pts = w.text.length * 10 * mult;
+    const col = w.col || COLOR[w.type];
+    const cx = w.x + w.w / 2;
+    score += pts;
+    burst(cx, w.y, col, 22);
+    shatter(w, col);
+    rings.push({ x: cx, y: w.y, r: 6, life: 1, color: col });
+    floats.push({ text: '+' + pts, x: cx, y: w.y - fs, life: 1, color: '#fff59d' });
+    if (viaBomb) return;
+
+    combo++;
+    maxCombo = Math.max(maxCombo, combo);
+    hits++;
+    strokes += strokesOf(w.text);
+    typed.push(w.text);
+    sfx.hit(combo);
+
+    if (w.type === 'bomb') {
+      banner('BOOM!', '화면 싹쓸이', '#ffb020');
+      shake = 20; flash = 0;
+      sfx.boom();
+      [...words].forEach(o => hit(o, true));
+    } else if (w.type === 'ice') {
+      iceT = 4;
+      banner('FREEZE', '4초 동안 거의 멈춤', '#8fdcff');
+      sfx.ice();
+    } else if (w.type === 'heal') {
+      hp = Math.min(MAX_HP, hp + 1);
+      banner('+1 LIFE', '체력 회복', '#ff7ad9');
+      sfx.heal();
+    }
+    if (combo % 10 === 0) banner(`${combo} COMBO!`, `점수 ×${Math.min(1 + Math.floor(combo / 5), 8)}`, '#ffe14d');
+    if (hits % 10 === 0) {
+      level++;
+      const [a, b] = lenRange(level);
+      banner(`LEVEL ${level}`, `${a === b ? a : a + '~' + b}글자 · 속도 UP`, '#00f0ff');
+      sfx.levelup();
+    }
+    updateHud(true);
+  }
+
+  function wrong() {
+    combo = 0;
+    shake = 6;
+    floats.push({ text: 'MISS', x: W / 2, y: groundY - 24, life: 1, color: '#ff2e63' });
+    sfx.wrong();
+    inputFx('bad');
+    updateHud();
+  }
+
+  function crash(w) {
+    hp--;
+    combo = 0;
+    shake = 16;
+    flash = 1;
+    missed.push(w.text);
+    burst(w.x + w.w / 2, groundY, '#ff2e63', 28);
+    sfx.crash();
+    updateHud();
+    if (hp <= 0) gameOver();
+  }
+
+  function gameOver() {
+    setState('over');
+    for (const w of words) { burst(w.x + w.w / 2, w.y, '#ff2e63', 10); shatter(w, '#ff2e63'); }
+    words = [];
+    ban = null;
+    sfx.over();
+    const newBest = score > best;
+    if (newBest) {
+      best = score;
+      try { localStorage.setItem('dictrain-best', best); } catch (e) {}
+    }
+    restartAt = Date.now() + 1200;
+    inp.value = '';
+    inp.blur();
+    setTimeout(() => showOver(newBest), 700);
+  }
+
+  const dictLink = w => `https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=${encodeURIComponent(w)}`;
+  function fillChips(el, list, cls) {
+    el.innerHTML = '';
+    if (!list.length) {
+      const s = document.createElement('span');
+      s.className = 'none';
+      s.textContent = cls === 'miss' ? '하나도 안 놓쳤다고? 👀' : '—';
+      el.appendChild(s);
+      return;
+    }
+    for (const w of list) {
+      const a = document.createElement('a');
+      a.className = cls;
+      a.href = dictLink(w);
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = w;
+      el.appendChild(a);
+    }
+  }
+
+  function showOver(newBest) {
+    if (state !== 'over') return;
+    $('fScore').textContent = score.toLocaleString();
+    $('fLevel').textContent = level;
+    $('fCombo').textContent = maxCombo;
+    $('fHits').textContent = hits;
+    $('fAcc').textContent = attempts ? Math.round(hits / attempts * 100) + '%' : '—';
+    $('fSpeed').textContent = playTime > 0 ? Math.round(strokes / (playTime / 60)) : 0;
+    $('bestOver').textContent = best.toLocaleString();
+    $('newBest').classList.toggle('hidden', !newBest);
+    fillChips($('fMissed'), [...new Set(missed)].slice(-12), 'miss');
+    fillChips($('fTyped'), [...new Set(typed)].sort((a, b) => b.length - a.length).slice(0, 10), 'hit');
+    $('over').classList.remove('hidden');
+  }
+
+  function togglePause() {
+    if (state === 'play') {
+      setState('pause');
+      $('pause').classList.remove('hidden');
+    } else if (state === 'pause') {
+      setState('play');
+      $('pause').classList.add('hidden');
+      inp.focus();
+    }
+  }
+
+  function updateHud(pop) {
+    $('score').textContent = score.toLocaleString();
+    $('combo').textContent = combo;
+    $('mult').textContent = '×' + Math.min(1 + Math.floor(combo / 5), 8);
+    const cb = $('comboBox');
+    cb.classList.toggle('on', combo >= 2);
+    if (pop && combo >= 2) { cb.classList.remove('pop'); void cb.offsetWidth; cb.classList.add('pop'); }
+    $('level').textContent = level;
+    $('lvbar').style.width = (hits % 10) * 10 + '%';
+    let h = '';
+    for (let i = 0; i < MAX_HP; i++) h += `<span class="${i < hp ? '' : 'off'}">♥</span>`;
+    $('hp').innerHTML = h;
+  }
+
+  // ===== 매 프레임 =====
+  function update(dt) {
+    playTime += dt;
+    const slow = iceT > 0 ? .15 : 1;
+    if (iceT > 0) iceT -= dt;
+    spawnT -= dt * (iceT > 0 ? .3 : 1);
+    if (spawnT <= 0) { spawn(); spawnT = spawnGap(); }
+    for (let i = words.length - 1; i >= 0; i--) {
+      const w = words[i];
+      w.y += w.vy * dt * slow;
+      if (w.y >= groundY) {
+        words.splice(i, 1);
+        crash(w);
+        if (state !== 'play') return;
+      }
+    }
+  }
+
+  // 시작 화면 뒤로 단어가 떨어지는 데모
+  function demo(dt) {
+    spawnT -= dt;
+    if (spawnT <= 0) { level = 1 + (Math.random() * 7 | 0); spawn(); spawnT = .8; }
+    for (let i = words.length - 1; i >= 0; i--) {
+      const w = words[i];
+      w.y += w.vy * dt;
+      if (w.y >= groundY) { words.splice(i, 1); burst(w.x + w.w / 2, groundY, w.col || COLOR.normal, 12); }
+    }
+  }
+
+  function updateFx(dt) {
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; p.vx *= .98; p.life -= dt * p.decay; }
+    parts = parts.filter(p => p.life > 0);
+    for (const s of shards) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 1100 * dt; s.rot += s.vr * dt; s.life -= dt * .9; }
+    shards = shards.filter(s => s.life > 0);
+    for (const r of rings) { r.r += 420 * dt; r.life -= dt * 2.2; }
+    rings = rings.filter(r => r.life > 0);
+    for (const f of floats) { f.y -= 60 * dt; f.life -= dt; }
+    floats = floats.filter(f => f.life > 0);
+    if (ban && (ban.life -= dt) <= 0) ban = null;
+    shake = Math.max(0, shake - 45 * dt);
+    flash = Math.max(0, flash - dt * 2.5);
+    gridOff = (gridOff + dt * (.35 + level * .05) * (iceT > 0 ? .2 : 1)) % 1;
+  }
+
+  // ===== 그리기 =====
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  }
+
+  function drawBg(t) {
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, horizonY + 1);
+    ctx.fillStyle = '#fff';
+    for (const s of stars) {
+      ctx.globalAlpha = .25 + .75 * Math.abs(Math.sin(t * s.tw + s.ph));
+      ctx.fillRect(s.x * W, s.y * horizonY * .9, s.r, s.r);
+    }
+    ctx.globalAlpha = .6;
+    ctx.drawImage(sunCanvas, W / 2 - sunR, horizonY - sunR * 1.3, sunR * 2, sunR * 2);
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+    ctx.strokeStyle = 'rgba(255, 46, 136, .4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const fh = H - horizonY;
+    for (let i = 0; i < 16; i++) {
+      const z = (i + gridOff) / 16, y = horizonY + fh * z * z;
+      ctx.moveTo(0, y); ctx.lineTo(W, y);
+    }
+    for (let j = -14; j <= 14; j++) {
+      ctx.moveTo(W / 2 + j * W * .025, horizonY);
+      ctx.lineTo(W / 2 + j * W * .14, H);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ff5fa8';
+    ctx.shadowColor = '#ff2e88';
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
+
+    // 바닥 경계선 (여기 닿으면 체력 -1)
+    ctx.strokeStyle = '#ff2e63';
+    ctx.shadowColor = '#ff2e63';
+    ctx.globalAlpha = .55 + .35 * Math.sin(t * 4);
+    ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+  }
+
+  function drawWords() {
+    const typing = state === 'play' ? inp.value.replace(/\s/g, '') : '';
+    ctx.font = wordFont();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    // 입력 중인 글자와 앞부분이 가장 많이 맞는 단어를 조준
+    let lock = null, lockK = 0;
+    for (const w of words) {
+      let k = 0;
+      if (typing) while (k < typing.length && k < w.text.length && typing[k] === w.text[k]) k++;
+      w.k = k;
+      if (k > lockK || (k === lockK && k > 0 && w.y > lock.y)) { lock = w; lockK = k; }
+    }
+
+    const h = fs * 1.6;
+    for (const w of words) {
+      w.tw = ctx.measureText(w.text).width;
+      w.w = w.tw + w.iw + 20;
+      const danger = Math.max(0, Math.min(1, (w.y - H * .45) / (groundY - H * .45)));
+      const col = w.type === 'normal' ? `hsl(${185 - 185 * danger}, 100%, ${72 - danger * 10}%)` : COLOR[w.type];
+      w.col = col;
+      let x = w.x;
+      const y = w.y;
+      if (danger > .8) x += (Math.random() - .5) * 3;
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(8, 2, 20, .75)';
+      rr(x, y - h / 2, w.w, h, h / 2);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+
+      let tx = x + 10;
+      if (w.iw) { ctx.shadowBlur = 0; ctx.fillText(ICON[w.type], tx, y + 1); tx += w.iw; }
+      ctx.fillStyle = col;
+      ctx.shadowBlur = 12;
+      ctx.fillText(w.text, tx, y + 1);
+      if (w.k > 0) {
+        ctx.fillStyle = '#fff59d';
+        ctx.shadowColor = '#ffe14d';
+        ctx.fillText(w.text.slice(0, w.k), tx, y + 1);
+      }
+
+      if (w === lock) {
+        const p = 6, L = 10, x0 = x - p, y0 = y - h / 2 - p, x1 = x + w.w + p, y1 = y + h / 2 + p;
+        ctx.strokeStyle = '#ffe14d';
+        ctx.shadowColor = '#ffe14d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + L); ctx.lineTo(x0, y0); ctx.lineTo(x0 + L, y0);
+        ctx.moveTo(x1 - L, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + L);
+        ctx.moveTo(x1, y1 - L); ctx.lineTo(x1, y1); ctx.lineTo(x1 - L, y1);
+        ctx.moveTo(x0 + L, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - L);
+        ctx.stroke();
+      }
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  function drawFx() {
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of parts) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+    }
+    for (const r of rings) {
+      ctx.globalAlpha = Math.max(0, r.life);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 3 * r.life;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${fs}px "IBM Plex Sans KR", sans-serif`;
+    for (const s of shards) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+      ctx.fillStyle = s.color;
+      ctx.shadowColor = s.color;
+      ctx.shadowBlur = 14;
+      ctx.fillText(s.ch, 0, 0);
+      ctx.restore();
+    }
+    ctx.font = `700 ${Math.round(fs * .8)}px "IBM Plex Mono", monospace`;
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, f.life);
+      ctx.fillStyle = f.color;
+      ctx.shadowColor = f.color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
+  }
+
+  function drawBanner() {
+    if (!ban) return;
+    const p = 1 - ban.life / 1.8;
+    const s = p < .1 ? .5 + p / .1 * .65 : p < .18 ? 1.15 - (p - .1) / .08 * .15 : 1;
+    const size = Math.round(Math.min(W / 6.5, 88));
+    ctx.save();
+    ctx.globalAlpha = ban.life < .4 ? ban.life / .4 : 1;
+    ctx.translate(W / 2, H * .36);
+    ctx.scale(s, s);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `${size}px "Black Han Sans", sans-serif`;
+    // 색수차 느낌
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(0, 240, 255, .7)'; ctx.fillText(ban.title, -4, 0);
+    ctx.fillStyle = 'rgba(255, 46, 136, .7)'; ctx.fillText(ban.title, 4, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = ban.color;
+    ctx.shadowBlur = 30;
+    ctx.fillText(ban.title, 0, 0);
+    if (ban.sub) {
+      ctx.font = `600 ${Math.round(size * .22 + 6)}px "IBM Plex Sans KR", sans-serif`;
+      ctx.fillStyle = ban.color;
+      ctx.shadowBlur = 12;
+      ctx.fillText(ban.sub, 0, size * .72);
+    }
+    ctx.restore();
+  }
+
+  function render(t) {
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    drawBg(t);
+    drawWords();
+    drawFx();
+    ctx.restore();
+
+    if (iceT > 0 && state !== 'over') {
+      ctx.fillStyle = `rgba(110, 200, 255, ${.12 + .05 * Math.sin(t * 6)})`;
+      ctx.fillRect(0, 0, W, H);
+      ctx.font = `700 14px "IBM Plex Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#bfefff';
+      ctx.fillText(`❄ FROZEN ${iceT.toFixed(1)}s`, W / 2, 96);
+      ctx.textAlign = 'left';
+    }
+    if (flash > 0) {
+      const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75);
+      g.addColorStop(0, 'rgba(255, 30, 70, 0)');
+      g.addColorStop(1, `rgba(255, 30, 70, ${flash * .6})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawBanner();
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000);
+    last = now;
+    if (state === 'play') update(dt);
+    else if (state === 'start') demo(dt);
+    if (state !== 'pause') updateFx(dt);
+    render(now / 1000);
+    requestAnimationFrame(loop);
+  }
+
+  // ===== 입력 =====
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { togglePause(); return; }
+    if (e.key !== 'Enter') return;
+    if (state === 'start' || (state === 'over' && Date.now() > restartAt)) { e.preventDefault(); start(); return; }
+    if (state === 'pause') { togglePause(); return; }
+    if (state === 'play' && e.target === inp) {
+      // 한글 조합 중 Enter는 조합이 끝난 뒤에 제출
+      if (e.isComposing || e.keyCode === 229) { pendingSubmit = true; return; }
+      submit();
+    }
+  });
+  inp.addEventListener('compositionend', () => {
+    if (pendingSubmit) { pendingSubmit = false; setTimeout(submit, 0); }
+  });
+  inp.addEventListener('input', () => { if (/\s/.test(inp.value)) submit(); });
+
+  stage.addEventListener('pointerdown', () => { if (state === 'play') setTimeout(() => inp.focus(), 0); });
+  $('pause').addEventListener('click', togglePause);
+  $('btnStart').addEventListener('click', start);
+  $('btnRetry').addEventListener('click', start);
+  document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
+
+  const muteBtn = $('mute');
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    try { localStorage.setItem('dictrain-muted', muted ? '1' : '0'); } catch (e) {}
+    if (state === 'play') inp.focus();
+  });
+
+  // ===== 시작 =====
+  $('bestStart').textContent = best.toLocaleString();
+  const totalEl = $('total'), countStart = performance.now();
+  (function countUp(now) {
+    const p = Math.min(1, (now - countStart) / 1400);
+    totalEl.textContent = Math.round(TOTAL * (1 - Math.pow(1 - p, 3))).toLocaleString();
+    if (p < 1) requestAnimationFrame(countUp);
+  })(countStart);
+
+  updateHud();
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>

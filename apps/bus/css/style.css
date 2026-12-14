@@ -1,0 +1,565 @@
+/* ===== 1. 색상·크기 변수: 여기만 바꾸면 전체 색이 바뀝니다 ===== */
+:root {
+  --bg: #f2f4f8;            /* 페이지 배경 */
+  --surface: #ffffff;       /* 카드 배경 */
+  --surface-2: #eef1f6;     /* 연한 회색 배경 (태그 등) */
+  --ink: #141821;           /* 기본 글자 */
+  --ink-2: #4b5363;         /* 보조 글자 */
+  --ink-3: #7d8696;         /* 흐린 글자 */
+  --line: #e1e5ec;          /* 구분선 */
+  --top-bg: #1864ab;        /* 맨 위 막대 배경 */
+  --top-ink: #ffffff;
+  --primary: #1864ab;       /* 버튼·강조색 */
+  --primary-soft: #e3eefb;
+  --soon: #e03131;          /* "곧 도착" 빨강 */
+  --warn: #c2410c;          /* 혼잡·만석 */
+  --warn-soft: #fff0e6;
+  --error: #c92a2a;
+  --error-soft: #fdecec;
+  --radius: 14px;
+
+  /* 버스 종류별 색 (경기도 버스 색 체계와 비슷하게) */
+  --bus-red: #e03131;       /* 직행좌석·광역 */
+  --bus-blue: #1c7ed6;      /* 좌석 */
+  --bus-green: #2b8a3e;     /* 일반 */
+  --bus-teal: #0c8599;      /* 따복 */
+  --bus-orange: #e8590c;    /* 경기순환 */
+  --bus-yellow: #f59f00;    /* 마을 */
+  --bus-purple: #7048e8;    /* 시외 */
+  --bus-navy: #364fc7;      /* 공항 */
+  --bus-gray: #868e96;      /* 그 밖 */
+}
+
+/* 다크 모드: 휴대폰·컴퓨터가 어두운 테마면 자동으로 바뀝니다 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1218;
+    --surface: #191d26;
+    --surface-2: #242a36;
+    --ink: #eef0f5;
+    --ink-2: #b4bbc8;
+    --ink-3: #8a93a3;
+    --line: #2c3240;
+    --top-bg: #122840;
+    --primary: #74b0f0;
+    --primary-soft: #1b2c42;
+    --soon: #ff6b6b;
+    --warn: #ffa94d;
+    --warn-soft: #3a2614;
+    --error: #ff8787;
+    --error-soft: #3a1c1f;
+  }
+}
+
+/* ===== 2. 기본 설정 ===== */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* hidden이 붙으면 무조건 숨김 */
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+button { font: inherit; color: inherit; }
+
+/* 화면에는 안 보이지만 화면 읽기 프로그램은 읽는 글자 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ===== 3. 맨 위 막대 (제목 + 검색창) ===== */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--top-bg);
+  color: var(--top-ink);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+.top__inner {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px 16px 14px;
+}
+
+.top__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.search {
+  display: flex;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.search__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 14px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;            /* 16px 미만이면 아이폰이 화면을 확대해 버립니다 */
+}
+
+.search__input::placeholder { color: var(--ink-3); }
+.search__input:focus { outline: none; }
+.search:focus-within { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45); }
+
+.search__btn {
+  width: 52px;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+/* ===== 4. 본문 틀 ===== */
+.page {
+  flex: 1;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 16px 24px;
+}
+
+.block {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.block__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.block__title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.block__head .block__title { margin: 0; }
+
+.guide__steps {
+  margin: 0 0 14px;
+  padding-left: 1.3em;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+
+.guide__steps li + li { margin-top: 4px; }
+
+/* 안내 상자 */
+.notice {
+  margin-bottom: 16px;
+  padding: 16px;
+  border-radius: var(--radius);
+  border-left: 4px solid var(--primary);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+
+.notice p { margin: 0 0 10px; }
+.notice code { font-size: 0.9em; }
+
+.notice__title {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.notice--error {
+  border-left-color: var(--error);
+  background: var(--error-soft);
+}
+
+/* 상태 안내 (검색 중, 결과 없음, 오류) */
+.status {
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.status__text { margin: 0; }
+.status .btn { margin-top: 12px; }
+
+.status--error {
+  background: var(--error-soft);
+  color: var(--error);
+}
+
+/* ===== 5. 버튼 ===== */
+.btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn--line {
+  border: 1.5px solid var(--primary);
+  background: transparent;
+  color: var(--primary);
+}
+
+.btn--line:hover { background: var(--primary-soft); }
+
+.text-btn {
+  min-height: 36px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.text-btn:hover { color: var(--ink); text-decoration: underline; }
+
+/* 아이콘만 있는 동그란 버튼 (뒤로, 새로고침) */
+.icon-btn {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.icon-btn:hover { background: var(--surface-2); }
+
+.icon-btn--line {
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+}
+
+/* 새로고침하는 동안 아이콘이 빙글빙글 */
+@keyframes spin { to { transform: rotate(360deg); } }
+.is-loading svg { animation: spin 0.8s linear infinite; }
+.icon-btn:disabled { cursor: wait; }
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ===== 6. 정류소 목록 (검색 결과, 최근 본 정류소) ===== */
+.station-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#result-list {
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.station-list li + li { border-top: 1px solid var(--line); }
+
+.station-item {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+#recent-list .station-item { padding: 10px 0; }
+
+.station-item:hover { background: var(--surface-2); }
+#recent-list .station-item:hover { background: none; }
+#recent-list .station-item:hover .station-item__name { text-decoration: underline; }
+
+.station-item__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.station-item__name {
+  display: block;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.station-item__meta {
+  display: block;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+}
+
+.station-item__arrow {
+  flex: none;
+  color: var(--ink-3);
+}
+
+/* ===== 7. 도착 정보 화면: 정류소 이름 ===== */
+.station {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 0 8px -10px;
+}
+
+.station__text { min-width: 0; padding-top: 6px; }
+
+.station__name {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.station__name:focus { outline: none; }
+
+.station__meta {
+  margin: 2px 0 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+/* 기준 시각 · 정렬 · 새로고침 줄 */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.toolbar__time {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar__time.is-error { color: var(--error); }
+
+.toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 도착순 / 번호순 버튼 묶음 */
+.segment {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.segment__btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segment__btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* ===== 8. 버스 카드 ===== */
+.bus-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bus {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.bus__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bus__no {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.bus__dest {
+  margin: 2px 0 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 버스 종류 표시 (직행좌석, 일반 …) */
+.badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.badge--red    { background: var(--bus-red); }
+.badge--blue   { background: var(--bus-blue); }
+.badge--green  { background: var(--bus-green); }
+.badge--teal   { background: var(--bus-teal); }
+.badge--orange { background: var(--bus-orange); }
+.badge--yellow { background: var(--bus-yellow); color: #1f1300; }
+.badge--purple { background: var(--bus-purple); }
+.badge--navy   { background: var(--bus-navy); }
+.badge--gray   { background: var(--bus-gray); }
+
+/* 이번 버스 · 다음 버스 줄 */
+.arrivals {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  list-style: none;
+  border-top: 1px dashed var(--line);
+}
+
+.arr {
+  position: relative;   /* 안 보이는 "이번/다음 버스" 글자의 기준 */
+  display: grid;
+  grid-template-columns: 5.6em 1fr;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.arr__time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.arr:first-child .arr__time { font-size: 1.05rem; }
+.arr + .arr .arr__time { color: var(--ink-2); font-weight: 600; }
+
+.arr__time.is-soon { color: var(--soon); }
+
+.arr--none .arr__time {
+  grid-column: 1 / -1;
+  color: var(--ink-3);
+  font-weight: 500;
+  font-size: 0.95rem;
+}
+
+.arr__info { min-width: 0; }
+
+.arr__where {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arr__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.tag {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tag--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* ===== 9. 맨 아래 출처 ===== */
+.foot {
+  padding: 8px 16px 24px;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.foot p { margin: 0; }
+
+/* 움직임 줄이기를 켠 사용자에게는 애니메이션을 끕니다 */
+@media (prefers-reduced-motion: reduce) {
+  .is-loading svg { animation: none; }
+}

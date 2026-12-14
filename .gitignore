@@ -2,3 +2,6 @@ gallery.db
 server.log
 __pycache__/
 *.pyc
+
+# 버스 앱 공공데이터포털 인증키 (배포 서버는 환경 변수 BUS_API_KEY 를 쓴다)
+apps/bus/js/config.js

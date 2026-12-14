@@ -1,0 +1,2173 @@
+<!DOCTYPE html>
+<!--
+  영화 예매 앱 (CGV · 메가박스 앱 화면을 참고한 학습용 클론)
+  - 파일 하나(index.html)에 화면(HTML) · 디자인(CSS) · 동작(JS)이 모두 들어 있습니다.
+  - 상단 로고를 누르면 CGV ↔ 메가박스 화면으로 바뀝니다.
+  - 상영작 · 개봉일 · 일일 관객수 · 스크린 수: KOBIS(영화진흥위원회) 2026.11.15 일일 박스오피스
+  - 개봉 예정작: 2026.11.14 한국경제 기사, 각 영화 개봉 기사
+  - 상영시간표 · 좌석 · 가격 · 이벤트 · 극장별 특별관은 화면을 채우기 위한 예시값입니다.
+  - 실제 예매 · 결제는 일어나지 않습니다. 예매 내역은 이 브라우저(localStorage)에만 저장됩니다.
+-->
+<html lang="ko" data-brand="cgv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FB4357" />
+  <title>영화 예매</title>
+  <!-- 한국 앱에서 많이 쓰는 Pretendard 글꼴 (불러오지 못하면 기기 기본 글꼴로 표시) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    /* ===================== 1. 색상 · 크기 변수 ===================== */
+    :root {
+      --brand: #FB4357;        /* 브랜드 대표색 (CGV 빨강) */
+      --brand-dk: #E0283F;     /* 눌렀을 때 진한 색 */
+      --brand-soft: #FFF1F3;   /* 연한 배경색 */
+      --ink: #111216;          /* 기본 글자 */
+      --ink2: #4a4c55;         /* 보조 글자 */
+      --ink3: #8d9099;         /* 흐린 글자 */
+      --line: #ebecef;         /* 구분선 */
+      --bg: #ffffff;           /* 화면 배경 */
+      --bg2: #f4f5f7;          /* 회색 배경 */
+      --r: 10px;               /* 버튼 모서리 둥글기 */
+      --tab-h: 62px;           /* 아래 탭바 높이 */
+      --age-ALL: #3BAA4A;      /* 전체관람가 */
+      --age-12: #2C7BE5;       /* 12세 */
+      --age-15: #F0A31B;       /* 15세 */
+      --age-19: #E5352B;       /* 청소년관람불가 */
+    }
+    /* 메가박스 화면일 때 바뀌는 색 */
+    html[data-brand="megabox"] {
+      --brand: #503396;
+      --brand-dk: #3D2675;
+      --brand-soft: #F3EFFA;
+      --r: 6px;
+    }
+
+    /* ===================== 2. 기본 스타일 ===================== */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: #d9dae0;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      letter-spacing: -0.01em;
+      line-height: 1.45;
+    }
+    body.locked { overflow: hidden; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit; }
+    button:disabled { cursor: default; }
+    input, textarea { font: inherit; color: inherit; }
+    ul, ol { list-style: none; }
+    .muted { color: var(--ink3); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+    /* 휴대폰 화면 크기의 틀 (컴퓨터에서는 가운데에 폰 크기로 보입니다) */
+    .phone {
+      position: relative;
+      max-width: 430px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg);
+      padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom));
+      box-shadow: 0 0 40px rgba(0, 0, 0, .08);
+      overflow-x: clip;
+    }
+
+    /* ===================== 3. 스플래시 (앱 시작 화면) ===================== */
+    .splash {
+      position: fixed; inset: 0; z-index: 200;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      background: var(--brand); color: #fff;
+      transition: opacity .4s ease;
+    }
+    .splash.out { opacity: 0; pointer-events: none; }
+    .splash__logo { animation: pop .6s cubic-bezier(.2, .9, .3, 1.3); }
+    .splash .wm { color: #fff; font-size: 52px; }
+    html[data-brand="megabox"] .splash .wm { font-size: 38px; }
+    .splash p { font-size: 13px; opacity: .8; letter-spacing: .2em; }
+    @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    /* 브랜드 글자 로고 */
+    .wm { font-weight: 900; color: var(--brand); line-height: 1; }
+    .wm--cgv { font-size: 27px; letter-spacing: -0.05em; font-style: italic; }
+    .wm--megabox { font-size: 20px; letter-spacing: .04em; font-weight: 800; }
+
+    /* ===================== 4. 상단 바 ===================== */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      height: 54px; padding: 0 8px 0 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(255, 255, 255, .96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar--home { border-bottom-color: transparent; }
+    .topbar__title { font-size: 20px; font-weight: 800; }
+    .logo { display: flex; align-items: center; gap: 6px; padding: 6px 0; }
+    .logo__caret { font-size: 11px; color: var(--ink3); border: 1px solid var(--line); border-radius: 20px; padding: 2px 8px; }
+    .topbar__icons { display: flex; }
+    .icon-btn { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; }
+    .icon-btn:active { background: var(--bg2); }
+
+    /* ===================== 5. 아래 탭바 ===================== */
+    .tabbar {
+      position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; z-index: 30;
+      max-width: 430px;
+      height: calc(var(--tab-h) + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: #fff; border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(5, 1fr);
+    }
+    .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: var(--ink3); }
+    .tabbar button.on { color: var(--ink); font-weight: 700; }
+    .tabbar .tab-book { color: var(--ink); font-weight: 700; }
+    .tab-book .circle {
+      width: 48px; height: 48px; border-radius: 50%; margin-top: -18px;
+      display: grid; place-items: center; background: var(--brand); color: #fff;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .18);
+    }
+
+    /* ===================== 6. 공통 부품 ===================== */
+    /* 관람등급 배지 */
+    .age {
+      display: inline-grid; place-items: center; flex: none;
+      min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px;
+      font-size: 11px; font-weight: 800; color: #fff; vertical-align: middle; letter-spacing: -0.03em;
+    }
+    .age-ALL { background: var(--age-ALL); font-size: 9px; }
+    .age-12 { background: var(--age-12); }
+    .age-15 { background: var(--age-15); }
+    .age-19 { background: var(--age-19); }
+    .age--lg { min-width: 44px; height: 44px; font-size: 20px; border-radius: 10px; }
+    .age--lg.age-ALL { font-size: 15px; }
+
+    /* 상영 포맷 배지 (2D, IMAX, 4DX ...) */
+    .fmt { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 10.5px; font-weight: 800; font-style: normal; letter-spacing: 0; color: #fff; background: #6b6e78; vertical-align: middle; }
+    .fmt-2D { background: #fff; color: var(--ink2); border: 1px solid #cfd1d6; padding: 1px 5px; }
+    .fmt-PLF { background: #0b3a73; }
+    .fmt-4D { background: #d43a2f; }
+    .fmt-WIDE { background: #0f7c86; }
+    .fmt-PREMIUM { background: linear-gradient(135deg, #a88a3f, #d9be72); color: #1d1606; }
+
+    /* 만든 포스터 (실제 포스터 대신 색과 이모지로 표현) */
+    .poster {
+      position: relative; width: 100%; aspect-ratio: 7 / 10; border-radius: 8px; overflow: hidden;
+      container-type: inline-size; isolation: isolate; color: #fff;
+      background:
+        radial-gradient(120% 70% at 20% 8%, rgba(255, 255, 255, .38), transparent 55%),
+        linear-gradient(165deg, var(--c1), var(--c2));
+    }
+    .poster::before { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .06) 0 2px, transparent 2px 14px); }
+    .poster::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 58%; z-index: -1; background: linear-gradient(transparent, rgba(0, 0, 0, .74)); }
+    .poster__emoji { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); font-size: 52px; font-size: 40cqw; line-height: 1; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .35)); }
+    .poster__text { position: absolute; left: 7%; right: 7%; bottom: 7%; display: flex; flex-direction: column; gap: 2cqw; }
+    .poster__text i { font-style: normal; font-size: 6.5cqw; font-weight: 700; opacity: .9; }
+    .poster__text b { font-size: 12cqw; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; word-break: keep-all; text-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+    .poster__text small { font-size: 5.8cqw; opacity: .88; line-height: 1.3; word-break: keep-all; }
+    .thumb { display: block; }
+    .thumb .poster { border-radius: 5px; }
+    .thumb .poster__text { display: none; }
+    .thumb .poster__emoji { top: 50%; font-size: 55cqw; }
+
+    /* 버튼 */
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 52px; padding: 0 18px; border-radius: var(--r);
+      background: var(--brand); color: #fff; font-size: 16px; font-weight: 700; text-align: center;
+    }
+    .btn-primary:active { background: var(--brand-dk); }
+    .btn-primary:disabled { background: #d3d4da; color: #fff; }
+    .btn-line {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 52px; padding: 0 18px; border-radius: var(--r);
+      border: 1px solid #d3d4da; font-size: 15px; font-weight: 600; text-align: center;
+    }
+    .btn-sm { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #d3d4da; font-size: 13px; font-weight: 600; }
+    .btn-book {
+      width: 100%; height: 34px; margin-top: 8px; border-radius: var(--r);
+      border: 1px solid var(--brand); color: var(--brand); font-size: 13px; font-weight: 700; text-align: center;
+    }
+    .btn-book:active { background: var(--brand-soft); }
+    .btn-book.off { border-color: #d3d4da; color: var(--ink3); }
+
+    /* 칩 */
+    .chip { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; background: var(--brand); color: #fff; vertical-align: middle; }
+    .chip--dark { background: rgba(0, 0, 0, .55); }
+    .chip--line { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+
+    /* 섹션 */
+    .sec { padding: 26px 0 6px; }
+    .sec__head { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; gap: 8px; }
+    .sec__head h3 { font-size: 19px; font-weight: 800; }
+    .sec__head h3 span { color: var(--brand); }
+    .more { display: inline-flex; align-items: center; font-size: 13px; color: var(--ink3); }
+    .hscroll { display: flex; gap: 12px; overflow-x: auto; padding: 14px 16px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+    .hscroll::-webkit-scrollbar { display: none; }
+    .src { padding: 6px 16px 0; font-size: 11px; color: var(--ink3); }
+    .empty { padding: 40px 16px; text-align: center; color: var(--ink3); font-size: 14px; }
+    .empty .btn-primary { margin-top: 14px; height: 44px; font-size: 14px; }
+
+    /* 세그먼트 탭 (무비차트 | 상영예정작) */
+    .seg { display: flex; gap: 18px; }
+    .seg button { font-size: 19px; font-weight: 800; color: #c2c4ca; padding: 2px 0; position: relative; }
+    .seg button.on { color: var(--ink); }
+    .seg button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; border-radius: 2px; background: var(--brand); }
+
+    /* ===================== 7. 홈 화면 ===================== */
+    /* 메인 배너 */
+    .hero { position: relative; background: #000; }
+    .hero__track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    .hero__track::-webkit-scrollbar { display: none; }
+    .hero__slide {
+      position: relative; flex: 0 0 100%; scroll-snap-align: start; overflow: hidden; cursor: pointer;
+      height: min(118vw, 480px); color: #fff;
+      background:
+        radial-gradient(90% 60% at 72% 22%, rgba(255, 255, 255, .3), transparent 60%),
+        linear-gradient(160deg, var(--c1), var(--c2));
+    }
+    .hero__slide::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 18px); }
+    .hero__slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .1) 0%, transparent 35%, rgba(0, 0, 0, .82) 100%); }
+    .hero__emoji { position: absolute; right: -4%; top: 8%; font-size: min(60vw, 240px); line-height: 1; transform: rotate(-8deg); filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .35)); }
+    .hero__body { position: absolute; left: 20px; right: 20px; bottom: 46px; z-index: 1; }
+    .hero__body h2 { margin: 10px 0 6px; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; word-break: keep-all; }
+    .hero__body p { font-size: 14.5px; opacity: .88; word-break: keep-all; }
+    .hero__btns { display: flex; gap: 8px; margin-top: 16px; }
+    .hero__btn { height: 40px; padding: 0 18px; border-radius: 20px; background: var(--brand); color: #fff; font-size: 14px; font-weight: 700; }
+    .hero__btn--line { background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .5); backdrop-filter: blur(6px); }
+    .hero__dots { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 6px; z-index: 2; }
+    .hero__dots button { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .45); transition: width .3s; }
+    .hero__dots button.on { width: 20px; background: #fff; }
+
+    /* 바로가기 메뉴 */
+    .quick { display: grid; grid-template-columns: repeat(5, 1fr); padding: 20px 8px 4px; }
+    .quick button { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: var(--ink2); }
+    .quick .q-ico { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--bg2); color: var(--brand); }
+
+    /* 무비차트 카드 */
+    .mcard { flex: 0 0 128px; min-width: 0; scroll-snap-align: start; }
+    .gcard { min-width: 0; }
+    /* 차트 카드에서는 순위 숫자와 겹치지 않게 포스터 글씨를 위쪽으로 올립니다 */
+    .mcard__poster .poster__text, .gcard__poster .poster__text { top: 15%; bottom: auto; }
+    .mcard__poster .poster__text small, .gcard__poster .poster__text small { display: none; }
+    .mcard__poster .poster__emoji, .gcard__poster .poster__emoji { top: 60%; }
+    .mcard__poster .poster::after, .gcard__poster .poster::after { top: 0; height: auto; background: linear-gradient(rgba(0, 0, 0, .6), transparent 42%, transparent 62%, rgba(0, 0, 0, .55)); }
+    html[data-brand="megabox"] .mcard__poster .poster__text, html[data-brand="megabox"] .gcard__poster .poster__text { top: 21%; }
+    .mcard__poster { position: relative; display: block; width: 100%; }
+    .mcard__poster .age { position: absolute; left: 6px; top: 6px; }
+    .rank {
+      position: absolute; left: 8px; bottom: 2px;
+      font-size: 44px; font-weight: 900; font-style: italic; line-height: 1; color: #fff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, .55); letter-spacing: -0.06em;
+    }
+    html[data-brand="megabox"] .rank {
+      left: 0; top: 0; bottom: auto; padding: 6px 9px; font-size: 18px; font-style: normal;
+      background: rgba(0, 0, 0, .7); border-radius: 8px 0 8px 0; text-shadow: none; letter-spacing: 0;
+    }
+    html[data-brand="megabox"] .mcard__poster .age,
+    html[data-brand="megabox"] .gcard__poster .age { left: auto; right: 6px; }
+    .dday { position: absolute; right: 6px; bottom: 6px; padding: 3px 7px; border-radius: 4px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 800; }
+    .excl { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 3px; background: #fff; color: var(--brand); font-size: 10px; font-weight: 800; }
+    .mcard__title { margin-top: 9px; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mcard__meta { margin-top: 2px; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mcard__meta b { color: var(--ink2); font-weight: 600; }
+
+    /* 특별관 카드 */
+    .spcard {
+      flex: 0 0 210px; height: 120px; padding: 16px; border-radius: 14px; scroll-snap-align: start;
+      display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; color: #fff; position: relative; overflow: hidden;
+    }
+    .spcard b { font-size: 21px; font-weight: 900; letter-spacing: -0.02em; }
+    .spcard span { font-size: 12.5px; opacity: .85; }
+    .spcard::after { content: ""; position: absolute; right: -30px; top: -30px; width: 120px; height: 120px; border-radius: 50%; border: 18px solid rgba(255, 255, 255, .12); }
+    .spcard--PLF { background: linear-gradient(135deg, #061a36, #134e9c); }
+    .spcard--4D { background: linear-gradient(135deg, #4a0b0b, #d43a2f); }
+    .spcard--WIDE { background: linear-gradient(135deg, #04353a, #12a1a8); }
+    .spcard--PREMIUM { background: linear-gradient(135deg, #2b2210, #9b7b34); }
+
+    /* 이벤트 카드 */
+    .evcard { flex: 0 0 260px; border-radius: 14px; overflow: hidden; background: var(--bg2); scroll-snap-align: start; }
+    .evcard__img { height: 130px; display: grid; place-items: center; font-size: 54px; }
+    .evcard__txt { padding: 12px 14px 14px; }
+    .evcard__txt b { display: block; font-size: 15px; }
+    .evcard__txt span { font-size: 12.5px; color: var(--ink3); }
+
+    /* 공지 · 아래 안내 */
+    .notice { margin: 26px 16px 0; padding: 13px 14px; border-radius: 10px; background: var(--bg2); display: flex; gap: 10px; font-size: 13px; color: var(--ink2); }
+    .notice b { color: var(--brand); flex: none; }
+    .foot { padding: 24px 16px 30px; font-size: 11.5px; line-height: 1.7; color: var(--ink3); }
+    .foot strong { color: var(--ink2); }
+
+    /* ===================== 8. 영화 탭 ===================== */
+    .tabs2 { position: sticky; top: 54px; z-index: 10; display: grid; grid-template-columns: 1fr 1fr; background: #fff; border-bottom: 1px solid var(--line); }
+    .tabs2 button { height: 48px; text-align: center; font-size: 15.5px; font-weight: 700; color: var(--ink3); position: relative; }
+    .tabs2 button.on { color: var(--ink); }
+    .tabs2 button.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--brand); }
+    .sortbar { display: flex; align-items: center; gap: 6px; padding: 14px 16px 4px; }
+    .sortbar button { height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line); font-size: 12.5px; color: var(--ink2); }
+    .sortbar button.on { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 700; }
+    .sortbar .muted { margin-left: auto; font-size: 12.5px; }
+    .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 12px; padding: 14px 16px 8px; }
+    .gcard__poster { position: relative; display: block; width: 100%; }
+    .gcard__poster .age { position: absolute; left: 7px; top: 7px; }
+    .gcard .rank { font-size: 54px; }
+    .gcard h4 { margin-top: 10px; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gcard p { margin-top: 2px; font-size: 12px; color: var(--ink3); }
+    .gcard p b { color: var(--ink2); font-weight: 600; }
+
+    /* ===================== 9. 극장 탭 ===================== */
+    .favbox { padding: 18px 16px 16px; border-bottom: 8px solid var(--bg2); }
+    .favbox h3 { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+    .favbox p { font-size: 13px; }
+    .favchips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .favchips button { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--brand-soft); color: var(--brand); font-size: 13.5px; font-weight: 700; }
+    .tcols { display: grid; grid-template-columns: 112px 1fr; min-height: 420px; }
+    .tcols__regions { background: var(--bg2); }
+    .tcols__regions button { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 50px; padding: 0 12px 0 16px; font-size: 14px; color: var(--ink2); }
+    .tcols__regions button small { font-size: 11px; color: var(--ink3); }
+    .tcols__regions button.on { background: #fff; color: var(--ink); font-weight: 800; }
+    .tcols__regions button.on small { color: var(--brand); }
+    .tcols__list li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+    .trow { flex: 1; min-width: 0; padding: 14px 4px 14px 16px; }
+    .trow__name { display: block; font-size: 15px; font-weight: 600; }
+    .trow__halls { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+    .trow__halls:empty { display: none; }
+    .trow.on .trow__name { color: var(--brand); font-weight: 800; }
+    .favbtn { width: 46px; height: 46px; display: grid; place-items: center; color: #d0d2d8; flex: none; }
+    .favbtn.on { color: #FFB800; }
+
+    /* ===================== 10. MY 탭 ===================== */
+    .profile { margin: 16px; padding: 20px; border-radius: 16px; color: #fff; display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, var(--brand), var(--brand-dk)); }
+    html[data-brand="megabox"] .profile { background: linear-gradient(135deg, #503396, #2a6fa6); }
+    .avatar { width: 58px; height: 58px; border-radius: 50%; background: rgba(255, 255, 255, .22); display: grid; place-items: center; flex: none; }
+    .grade { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #fff; color: var(--brand); font-size: 11px; font-weight: 900; letter-spacing: .04em; }
+    .profile h2 { font-size: 20px; margin: 4px 0 2px; }
+    .profile p { font-size: 12px; opacity: .85; }
+    .mystats { margin: 0 16px; display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 14px; }
+    .mystats div { padding: 14px 0; text-align: center; }
+    .mystats div + div { border-left: 1px solid var(--line); }
+    .mystats small { display: block; font-size: 12px; color: var(--ink3); }
+    .mystats b { font-size: 17px; }
+    .bitem { margin: 12px 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: 64px 1fr; gap: 12px; }
+    .bitem__info b { display: block; font-size: 15px; margin: 4px 0 3px; }
+    .bitem__info p { font-size: 12.5px; color: var(--ink2); }
+    .bitem__btns { grid-column: 1 / -1; display: flex; gap: 8px; }
+    .bitem__btns button { flex: 1; height: 38px; border-radius: var(--r); border: 1px solid #d3d4da; font-size: 13px; font-weight: 600; text-align: center; }
+    .bitem__btns button.primary { border-color: var(--brand); color: var(--brand); }
+    .bitem.cancel { opacity: .55; }
+    .status { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 4px; }
+    .st-reserved { background: var(--brand-soft); color: var(--brand); }
+    .st-watched { background: #e9f6ec; color: #2f8b45; }
+    .st-cancel { background: var(--bg2); color: var(--ink3); }
+    .menu { margin: 10px 16px 0; border-top: 1px solid var(--line); }
+    .menu button { width: 100%; display: flex; justify-content: space-between; padding: 16px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
+    .menu button span { color: var(--ink3); font-size: 14px; }
+
+    /* ===================== 11. 겹쳐 뜨는 화면 (영화 상세 · 예매 등) ===================== */
+    .layer {
+      position: fixed; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; z-index: 50;
+      max-width: 430px; background: #fff; overflow-y: auto; overscroll-behavior: contain;
+      animation: slideIn .28s cubic-bezier(.2, .8, .2, 1);
+    }
+    .layer.leaving { animation: slideOut .24s ease forwards; }
+    @keyframes slideIn { from { transform: translateX(100%); } to { transform: none; } }
+    @keyframes slideOut { to { transform: translateX(100%); } }
+    .lwrap { min-height: 100%; display: flex; flex-direction: column; }
+    .lbody { flex: 1; }
+    .lhead {
+      position: sticky; top: 0; z-index: 5; height: 54px; padding: 0 4px;
+      display: grid; grid-template-columns: 46px 1fr 46px; align-items: center;
+      background: #fff; border-bottom: 1px solid var(--line);
+    }
+    .lhead h2 { text-align: center; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lhead__btn { width: 46px; height: 46px; display: grid; place-items: center; }
+    .lhead--float { background: transparent; border-bottom: 0; color: #fff; position: absolute; left: 0; right: 0; top: 0; }
+    .lhead--float h2 { opacity: 0; }
+    .lhead--search { grid-template-columns: 46px 1fr; padding-right: 12px; }
+    .lhead--search input { height: 40px; border: 0; border-radius: 20px; background: var(--bg2); padding: 0 16px; outline: none; width: 100%; }
+    .bottombar {
+      position: sticky; bottom: 0; z-index: 5;
+      display: flex; gap: 8px; align-items: center;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      background: #fff; border-top: 1px solid var(--line);
+    }
+    .bottombar .btn-primary { flex: 1; }
+    .btn-like { width: 52px; height: 52px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 1px solid #d3d4da; border-radius: var(--r); font-size: 10px; color: var(--ink3); }
+    .btn-like.on { color: var(--brand); border-color: var(--brand); }
+    .btn-like.on svg path { fill: currentColor; }
+
+    /* 영화 상세 */
+    .mhero { position: relative; color: #fff; padding: 74px 16px 22px; overflow: hidden; background: linear-gradient(160deg, var(--c1), var(--c2)); }
+    .mhero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .35), rgba(0, 0, 0, .78)); }
+    .mhero__in { position: relative; z-index: 1; display: grid; grid-template-columns: 116px 1fr; gap: 16px; align-items: end; }
+    .mhero__poster { box-shadow: 0 10px 30px rgba(0, 0, 0, .45); border-radius: 8px; }
+    .mhero h1 { font-size: 22px; line-height: 1.25; margin: 8px 0 4px; letter-spacing: -0.03em; word-break: keep-all; }
+    .mhero .eng { font-size: 12.5px; opacity: .75; margin-bottom: 8px; }
+    .mhero p { font-size: 13px; opacity: .9; }
+    .mhero .chip { margin-left: 4px; }
+    .mstats { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 8px solid var(--bg2); }
+    .mstats div { padding: 16px 4px; text-align: center; }
+    .mstats div + div { border-left: 1px solid var(--line); }
+    .mstats small { display: block; font-size: 12px; color: var(--ink3); }
+    .mstats b { display: block; font-size: 19px; font-weight: 800; margin: 2px 0; }
+    .mstats i { font-style: normal; font-size: 11px; color: var(--ink3); }
+    .mfmts { display: flex; flex-wrap: wrap; gap: 5px; padding: 18px 16px 0; }
+    .mfmts .fmt { font-size: 12px; padding: 4px 9px; }
+    .minfo { padding: 16px; display: grid; grid-template-columns: 64px 1fr; gap: 8px 10px; font-size: 14px; }
+    .minfo dt { color: var(--ink3); }
+    .minfo dd { color: var(--ink); word-break: keep-all; }
+    .story { padding: 4px 16px 16px; border-bottom: 8px solid var(--bg2); }
+    .story h3, .reviews h3 { font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+    .story p { font-size: 14.5px; line-height: 1.7; color: var(--ink2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: keep-all; }
+    .story.open p { -webkit-line-clamp: unset; }
+    .story button { margin-top: 6px; font-size: 13px; color: var(--ink3); }
+    .reviews { padding: 18px 16px; }
+    .reviews .sec__head { padding: 0; margin-bottom: 10px; }
+    .reviews .sec__head h3 { margin: 0; font-size: 17px; }
+    .rv { padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .rv__top { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink3); }
+    .rv__top .stars-s { color: #FFB800; letter-spacing: 1px; font-size: 13px; }
+    .rv__top button { margin-left: auto; font-size: 12px; color: var(--ink3); }
+    .rv p { margin-top: 6px; font-size: 14px; word-break: break-all; }
+    .note { margin: 0 16px 20px; padding: 12px; border-radius: 10px; background: var(--bg2); font-size: 12px; color: var(--ink3); line-height: 1.6; }
+
+    /* 예매 단계 표시 */
+    .steps { display: flex; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--line); }
+    .steps li { flex: 1; text-align: center; padding: 10px 0; font-size: 12.5px; color: #c2c4ca; font-weight: 600; position: relative; }
+    .steps li.on { color: var(--brand); font-weight: 800; }
+    .steps li.on::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: -1px; height: 2px; background: var(--brand); }
+    .steps li.done { color: var(--ink2); }
+
+    /* 예매: 영화 · 극장 선택 줄 */
+    .pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+    .pick__thumb { width: 40px; flex: none; }
+    .pick__icon { width: 40px; height: 40px; flex: none; border-radius: 8px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
+    .pick__main { flex: 1; min-width: 0; }
+    .pick__main small { display: block; font-size: 11.5px; color: var(--ink3); }
+    .pick__main b { display: flex; align-items: center; gap: 6px; font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pick__main b span:last-child { overflow: hidden; text-overflow: ellipsis; }
+    .pick__chg { display: flex; align-items: center; font-size: 13px; color: var(--ink3); flex: none; }
+
+    /* 날짜 띠 */
+    .dates { position: relative; display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 12px 12px; border-bottom: 8px solid var(--bg2); scrollbar-width: none; }
+    .dates::-webkit-scrollbar { display: none; }
+    .dates__month { flex: none; writing-mode: vertical-rl; font-size: 11px; font-weight: 800; color: var(--ink3); padding: 0 2px; }
+    .date { flex: 0 0 48px; height: 62px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+    .date small { font-size: 11px; color: var(--ink3); }
+    .date b { font-size: 18px; font-weight: 700; }
+    .date.sat b, .date.sat small { color: #2f6fd6; }
+    .date.sun b, .date.sun small { color: #e0352b; }
+    .date.on { background: var(--brand); }
+    .date.on b, .date.on small { color: #fff; }
+    .date:disabled { opacity: .3; }
+
+    /* 시간표 */
+    .tmovie { padding: 16px 16px 4px; border-bottom: 1px solid var(--line); }
+    .tmovie__head { display: flex; align-items: center; gap: 6px; width: 100%; margin-bottom: 4px; }
+    .tmovie__head b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tmovie__head .tm-meta { font-size: 12px; color: var(--ink3); flex: none; }
+    .tgroup { padding: 8px 0 12px; }
+    .tgroup__head { font-size: 13px; color: var(--ink2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+    .times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .time { position: relative; height: 66px; border: 1px solid #dcdde2; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    .time b { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .time span { font-size: 11px; color: var(--ink3); margin-top: -1px; }
+    .time em { font-style: normal; font-size: 11.5px; color: var(--brand); font-weight: 700; }
+    .time:active { border-color: var(--brand); }
+    .time:disabled { background: var(--bg2); border-color: var(--bg2); }
+    .time:disabled b, .time:disabled em { color: #b6b8bf; }
+    .tag { position: absolute; top: -7px; left: 6px; font-style: normal; font-size: 10px; font-weight: 800; padding: 0 5px; border-radius: 3px; line-height: 15px; }
+    .tag-morning { background: #FFE9A8; color: #8a6200; }
+    .tag-night { background: #2b2d42; color: #fff; }
+    .bk-msg { padding: 50px 24px; text-align: center; font-size: 14.5px; color: var(--ink3); line-height: 1.7; }
+    .bk-msg b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 6px; }
+    .bk-msg .btn-primary { margin-top: 16px; height: 44px; font-size: 14px; }
+
+    /* 예매: 인원 · 좌석 */
+    .bksum { padding: 14px 16px; background: var(--bg2); font-size: 13px; color: var(--ink2); }
+    .bksum b { font-size: 16px; color: var(--ink); vertical-align: middle; }
+    .bksum p { margin-top: 3px; }
+    .people { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 16px; border-bottom: 1px solid var(--line); }
+    .pcount { display: flex; align-items: center; justify-content: space-between; font-size: 14.5px; font-weight: 600; }
+    .stepper { display: flex; align-items: center; border: 1px solid #d3d4da; border-radius: 8px; }
+    .stepper button { width: 34px; height: 34px; font-size: 18px; text-align: center; color: var(--ink2); }
+    .stepper button:disabled { color: #d3d4da; }
+    .stepper b { width: 26px; text-align: center; font-size: 15px; }
+    .hint { padding: 12px 16px 0; font-size: 13px; color: var(--brand); font-weight: 600; text-align: center; }
+    .seatmap { overflow-x: auto; padding: 4px 16px 10px; scrollbar-width: thin; }
+    .screen {
+      margin: 16px auto 22px; width: 82%; min-width: 220px; height: 26px; padding-top: 8px;
+      border-top: 4px solid #b9bcc6; border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      text-align: center; font-size: 11px; letter-spacing: .5em; color: var(--ink3);
+    }
+    .seatgrid { display: grid; gap: 3px; width: max-content; margin: 0 auto; }
+    .rowlabel { width: 18px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--ink3); }
+    .seat {
+      width: var(--seat); height: var(--seat); border-radius: 4px 4px 7px 7px;
+      border: 1px solid #c9ccd4; background: #fff; color: #9a9da6; text-align: center;
+      font-size: calc(var(--seat) * .42); font-weight: 600; line-height: 1; padding: 0;
+    }
+    .seat.small { color: transparent; }
+    .seat:disabled { background: #dcdde2; border-color: #dcdde2; color: transparent; position: relative; }
+    .seat:disabled::after { content: "×"; position: absolute; inset: 0; display: grid; place-items: center; color: #b0b3bb; font-size: calc(var(--seat) * .6); }
+    .seat.wheel { border-color: #2f6fd6; color: #2f6fd6; }
+    .seat.sel { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .seat.premium { border-radius: 8px 8px 12px 12px; }
+    .aisle { width: var(--seat); }
+    .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; padding: 12px 16px 24px; font-size: 12px; color: var(--ink2); }
+    .legend li { display: flex; align-items: center; gap: 5px; }
+    .legend i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #c9ccd4; background: #fff; }
+    .legend .l-sel { background: var(--brand); border-color: var(--brand); }
+    .legend .l-sold { background: #dcdde2; border-color: #dcdde2; }
+    .legend .l-wheel { border-color: #2f6fd6; }
+    .bb-price { flex: 1; min-width: 0; }
+    .bb-price small { display: block; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bb-price b { font-size: 19px; }
+    .bottombar .bb-price + .btn-primary { flex: 0 0 46%; }
+
+    /* 예매: 결제 */
+    .box { margin: 14px 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+    .box h3 { font-size: 15px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .box h3 small { font-size: 12px; font-weight: 500; color: var(--ink3); }
+    .paysum { display: grid; grid-template-columns: 70px 1fr; gap: 14px; }
+    .paysum b { font-size: 16px; display: block; margin: 3px 0 4px; }
+    .paysum p { font-size: 13px; color: var(--ink2); }
+    .lines li { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; color: var(--ink2); }
+    .lines li b { color: var(--ink); font-weight: 600; }
+    .lines li.minus b { color: var(--brand); }
+    .lines li.total { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 16px; color: var(--ink); font-weight: 700; }
+    .lines li.total b { font-size: 20px; font-weight: 800; color: var(--brand); }
+    .toggle-row { width: 100%; display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+    .switch { width: 46px; height: 28px; border-radius: 14px; background: #d3d4da; position: relative; transition: background .2s; flex: none; }
+    .switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+    .switch.on { background: var(--brand); }
+    .switch.on::after { transform: translateX(18px); }
+    .paygrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .paygrid button { height: 48px; border: 1px solid #d3d4da; border-radius: 8px; font-size: 13px; font-weight: 600; text-align: center; }
+    .paygrid button.on { border: 2px solid var(--brand); color: var(--brand); background: var(--brand-soft); }
+    .agree { display: flex; gap: 10px; align-items: flex-start; width: 100%; margin: 16px 16px 20px; width: calc(100% - 32px); font-size: 13.5px; color: var(--ink2); }
+    .check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #c9ccd4; display: grid; place-items: center; flex: none; color: transparent; }
+    .check.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .paying { position: fixed; inset: 0; z-index: 90; background: rgba(255, 255, 255, .86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-weight: 700; }
+    .spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid var(--brand-soft); border-top-color: var(--brand); animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 예매 완료 · 모바일 티켓 */
+    .done { padding: 26px 16px 8px; text-align: center; }
+    .done__check { width: 60px; height: 60px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; animation: pop .5s cubic-bezier(.2, .9, .3, 1.4); }
+    .done h3 { font-size: 21px; }
+    .done p { font-size: 13.5px; color: var(--ink3); margin-top: 4px; }
+    .ticket { margin: 18px 16px 24px; border-radius: 18px; overflow: hidden; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, .12); border: 1px solid var(--line); }
+    .ticket__top { position: relative; padding: 20px; color: #fff; display: flex; gap: 14px; align-items: center; background: linear-gradient(150deg, var(--c1), var(--c2)); }
+    .ticket__top::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .35); }
+    .ticket__top > * { position: relative; z-index: 1; }
+    .ticket__emoji { font-size: 46px; }
+    .ticket__top h3 { font-size: 18px; margin: 5px 0 2px; word-break: keep-all; }
+    .ticket__top p { font-size: 12.5px; opacity: .9; }
+    .ticket__info { padding: 16px 20px 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .ticket__info div.full { grid-column: 1 / -1; }
+    .ticket__info dt { font-size: 11.5px; color: var(--ink3); }
+    .ticket__info dd { font-size: 14.5px; font-weight: 700; word-break: keep-all; }
+    .ticket__cut { position: relative; height: 24px; margin: 6px 0; }
+    .ticket__cut::before { content: ""; position: absolute; left: 18px; right: 18px; top: 50%; border-top: 2px dashed var(--line); }
+    .ticket__cut::after { content: ""; position: absolute; left: -12px; right: -12px; top: 0; height: 24px; background: radial-gradient(circle at 12px 12px, var(--bg2) 11px, transparent 12px) left / 24px 24px no-repeat, radial-gradient(circle at 12px 12px, var(--bg2) 11px, transparent 12px) right / 24px 24px no-repeat; }
+    .ticket__qr { padding: 4px 20px 22px; text-align: center; }
+    .qr { width: 150px; height: 150px; display: block; margin: 0 auto 10px; }
+    .ticket__qr p { font-size: 13px; color: var(--ink2); }
+    .ticket__qr p b { letter-spacing: .06em; }
+    .ticket__qr small { display: block; margin-top: 4px; font-size: 12px; color: var(--ink3); }
+    .ticket.cancel .qr { opacity: .15; }
+    .ticket-bg { background: var(--bg2); }
+
+    /* 검색 */
+    .sgroup { padding: 18px 16px 4px; }
+    .sgroup h4 { font-size: 14px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; }
+    .sgroup h4 button { font-size: 12px; font-weight: 500; color: var(--ink3); }
+    .schips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .schips button { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--bg2); font-size: 13px; }
+    .srow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .srow .thumb { width: 44px; flex: none; }
+    .srow__t { flex: 1; min-width: 0; }
+    .srow__t b { display: flex; align-items: center; gap: 6px; font-size: 14.5px; }
+    .srow__t small { display: block; font-size: 12px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .srank { width: 22px; font-weight: 900; color: var(--brand); font-size: 15px; text-align: center; flex: none; }
+
+    /* ===================== 12. 아래에서 올라오는 창 · 알림 ===================== */
+    .sheet-bg { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .45); animation: fade .2s; }
+    .sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; z-index: 81;
+      max-width: 430px; max-height: 82vh; overflow-y: auto;
+      background: #fff; border-radius: 20px 20px 0 0;
+      padding: 8px 0 calc(16px + env(safe-area-inset-bottom));
+      animation: up .26s cubic-bezier(.2, .8, .2, 1);
+    }
+    .sheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: #d9dae0; margin: 0 auto 10px; }
+    @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+    @keyframes fade { from { opacity: 0; } }
+    .sheet__title { padding: 6px 20px 12px; font-size: 18px; font-weight: 800; }
+    .sheet__btns { display: flex; gap: 8px; padding: 16px 20px 4px; }
+    .sheet__btns > * { flex: 1; }
+    .dialog { padding: 10px 20px 0; text-align: center; }
+    .dialog h3 { font-size: 18px; margin: 12px 0 8px; }
+    .dialog p { font-size: 14px; color: var(--ink2); line-height: 1.65; word-break: keep-all; }
+    .dialog .age--lg { margin-top: 8px; }
+    .brandpick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 20px 6px; }
+    .brandpick button { height: 96px; border-radius: 14px; border: 2px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: var(--ink3); text-align: center; }
+    .brandpick button.on { border-color: var(--ink); }
+    .brandpick .b-cgv { color: #FB4357; }
+    .brandpick .b-megabox { color: #503396; }
+    .mlist button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 20px; }
+    .mlist button.on { background: var(--brand-soft); }
+    .mlist .thumb { width: 40px; flex: none; }
+    .mlist b { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; display: flex; gap: 6px; align-items: center; }
+    .mlist b .ttl { overflow: hidden; text-overflow: ellipsis; }
+    .mlist .mlist__r { font-size: 12px; color: var(--ink3); flex: none; }
+    .sheet .tcols { min-height: 360px; border-top: 1px solid var(--line); }
+    .stars { display: flex; justify-content: center; gap: 4px; padding: 6px 0 14px; }
+    .stars button { color: #e1e2e6; }
+    .stars button.on { color: #FFB800; }
+    .sheet textarea { display: block; width: calc(100% - 40px); margin: 0 20px; height: 100px; padding: 12px; border: 1px solid #d3d4da; border-radius: 10px; resize: none; outline-color: var(--brand); }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(var(--tab-h) + 24px + env(safe-area-inset-bottom)); z-index: 300;
+      max-width: min(380px, calc(100% - 32px)); padding: 12px 18px; border-radius: 12px;
+      background: rgba(20, 21, 26, .92); color: #fff; font-size: 13.5px; text-align: center; word-break: keep-all;
+      transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: .25s;
+    }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <!-- 앱 시작 화면 -->
+    <div id="splash" class="splash"></div>
+    <!-- 상단 바 (로고 · 검색 · 티켓) -->
+    <header id="topbar" class="topbar"></header>
+    <!-- 탭마다 바뀌는 본문 -->
+    <main id="view"></main>
+    <!-- 아래 탭바 -->
+    <nav class="tabbar" aria-label="메뉴">
+      <button data-act="tab" data-tab="home"><span data-ico="home"></span>홈</button>
+      <button data-act="tab" data-tab="movies"><span data-ico="film"></span>영화</button>
+      <button class="tab-book" data-act="book"><span class="circle" data-ico="ticket"></span>예매</button>
+      <button data-act="tab" data-tab="theaters"><span data-ico="pin"></span>극장</button>
+      <button data-act="tab" data-tab="my"><span data-ico="user"></span>MY</button>
+    </nav>
+    <!-- 영화 상세 · 예매 화면이 겹쳐 뜨는 자리 -->
+    <div id="layers"></div>
+    <!-- 짧은 알림 -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+  'use strict';
+
+  /* =====================================================================
+   * 1. 상영작 데이터
+   *  - audience(일일 관객) · screens(스크린 수) · release(개봉일): KOBIS 2026.11.15 실제 값
+   *  - presale(예매율): 2026.11.14 오전 8시 실시간 예매율 (기사)
+   *  - guess: 확인하지 못해 예시로 넣은 항목 (상세 화면 아래에 안내가 뜹니다)
+   *  - formats: 2D 일반관 / PLF(IMAX·Dolby) / 4D(4DX·MX4D) / WIDE(SCREENX) / PREMIUM(GOLD CLASS·THE BOUTIQUE)
+   * ===================================================================== */
+  const DATA_DATE = '2026.11.15';
+  const MOVIES = [
+    { id: 'chiikawa', title: '극장판 치이카와: 인어 섬의 비밀', eng: 'Chiikawa the Movie: The Secret of Mermaid Island',
+      release: '2026-09-30', genre: '애니메이션', nation: '일본', runtime: null, age: 'ALL', director: '', cast: '',
+      audience: 46032, screens: 834, formats: ['2D', '4D'], brands: ['cgv', 'megabox'], guess: ['age', 'formats'],
+      story: '작고 귀여운 치이카와와 친구들이 신비로운 ‘인어 섬’으로 떠나, 섬에 숨겨진 비밀을 마주하게 되는 극장판 애니메이션.',
+      poster: { c1: '#ffb3cf', c2: '#4aa8e8', emoji: '🏝️', title: '치이카와', sub: '극장판', tag: '인어 섬의 비밀' } },
+    { id: 'fall2', title: '폴2: 데드포인트', eng: 'Fall 2: Deadpoint',
+      release: '2026-11-11', genre: '스릴러', nation: '미국', runtime: null, age: '15', director: '스피어리그 형제', cast: '해리엇 슬레이터, 아세마 토마스, 톰 브리트니',
+      audience: 39938, screens: 797, formats: ['2D', 'PLF', '4D', 'WIDE', 'PREMIUM'], brands: ['cgv', 'megabox'], guess: ['age', 'formats'],
+      story: '수십 년간 출입이 금지된 태국의 3,300m 절벽 ‘콴산’. 그곳에 오른 이들이 극한의 높이에서 살아남기 위해 버티는 생존 스릴러로, ‘폴: 600미터’의 속편이다.',
+      poster: { c1: '#0b1d3a', c2: '#e58b3a', emoji: '🧗', title: '폴2', sub: '데드포인트', tag: '3,300m 절벽, 다시 시작된 추락' } },
+    { id: 'interview', title: '최종면접', eng: 'Final Interview',
+      release: '2026-11-04', genre: '미스터리, 드라마', nation: '한국', runtime: 107, age: '15', director: '김정훈', cast: '조이현, 김재원, 신승호, 강유석, 곽동연, 배강희',
+      audience: 23894, screens: 716, formats: ['2D', 'PREMIUM'], brands: ['cgv', 'megabox'], guess: [],
+      story: '합격자 단 한 명을 지원자들이 직접 뽑아야 하는 최종면접. 6명의 지원자 앞에 각자의 비밀이 담긴 봉투가 나타나면서 면접장은 걷잡을 수 없는 혼란에 빠진다. 아사쿠라 아키나리의 소설이 원작이다.',
+      poster: { c1: '#2b2b3d', c2: '#0d0d12', emoji: '✉️', title: '최종면접', sub: '', tag: '합격자는 단 한 명, 봉투 속의 비밀' } },
+    { id: 'conan', title: '명탐정 코난: 30호 살인 사건', eng: 'Detective Conan',
+      release: '2026-11-05', genre: '애니메이션, 추리', nation: '일본', runtime: null, age: '12', director: '', cast: '',
+      audience: 13006, screens: 291, formats: ['2D'], brands: ['cgv', 'megabox'], guess: ['age'],
+      story: '명탐정 코난이 ‘30호’에서 벌어진 의문의 살인 사건을 추리해 나가는 애니메이션.',
+      poster: { c1: '#0f2b5b', c2: '#c8102e', emoji: '🔍', title: '명탐정 코난', sub: '30호 살인 사건', tag: '진실은 언제나 하나' } },
+    { id: 'macaroni', title: '극장판 마카앤로니: 기억탐험 대소동!', eng: 'Maca & Roni the Movie',
+      release: '2026-11-14', genre: '애니메이션, 가족', nation: '한국', runtime: null, age: 'ALL', director: '', cast: '',
+      audience: 12473, screens: 243, formats: ['2D'], brands: ['cgv', 'megabox'], guess: ['age'],
+      story: '마카와 로니가 ‘기억’ 속으로 탐험을 떠나며 벌어지는 소동을 그린 가족 애니메이션.',
+      poster: { c1: '#ffe27a', c2: '#3fbf86', emoji: '🎈', title: '마카앤로니', sub: '극장판', tag: '기억탐험 대소동!' } },
+    { id: 'lalaland', title: '라라랜드', eng: 'La La Land', rerelease: true,
+      release: '2016-12-07', genre: '뮤지컬, 드라마, 로맨스', nation: '미국', runtime: 128, age: '12', director: '데이미언 셔젤', cast: '라이언 고슬링, 엠마 스톤',
+      audience: 12361, screens: 601, formats: ['2D'], brands: ['cgv', 'megabox'], guess: [],
+      story: '꿈을 좇는 재즈 피아니스트 세바스찬과 배우 지망생 미아가 로스앤젤레스에서 만나 사랑하고 성장하는 이야기. 재개봉으로 다시 극장에서 만날 수 있다.',
+      poster: { c1: '#7a4fd1', c2: '#141640', emoji: '💃', title: '라라랜드', sub: 'La La Land', tag: '재개봉' } },
+    { id: 'heartbeast', title: '하트 오브 비스트', eng: 'Heart of the Beast',
+      release: '2026-10-28', genre: '액션, 어드벤처', nation: '미국', runtime: null, age: '15', director: '데이비드 에어', cast: '브래드 피트',
+      audience: 12028, screens: 648, formats: ['2D', 'PLF', '4D'], brands: ['cgv', 'megabox'], guess: ['age', 'genre', 'director', 'cast', 'formats'],
+      story: '비행기 사고로 얼어붙은 야생에 고립된 남자와 그의 개가 살아남기 위해 함께 버티는 이야기.',
+      poster: { c1: '#6b8f9e', c2: '#1a2326', emoji: '🐕', title: '하트 오브 비스트', sub: '', tag: '얼어붙은 야생, 둘만의 생존' } },
+    { id: 'dune', title: '듄', eng: 'Dune', rerelease: true,
+      release: '2021-10-20', genre: 'SF, 액션', nation: '미국', runtime: 155, age: '12', director: '드니 빌뇌브', cast: '티모시 샬라메, 레베카 퍼거슨, 오스카 아이삭, 젠데이아',
+      audience: 6030, screens: 26, formats: ['PLF', '4D'], brands: ['cgv'], guess: [],
+      story: '우주에서 가장 귀한 자원이 나는 사막 행성 아라키스. 아트레이데스 가문의 후계자 폴이 거대한 운명과 마주하는 SF 대서사. IMAX·4DX 등 특별관에서 재개봉한다.',
+      poster: { c1: '#e3a35b', c2: '#3b1f0e', emoji: '🏜️', title: '듄', sub: 'DUNE', tag: 'IMAX · 4DX 재개봉' } },
+    { id: 'cathat', title: '모자 쓴 고양이', eng: 'The Cat in the Hat',
+      release: '2026-11-06', genre: '애니메이션, 가족', nation: '미국', runtime: null, age: 'ALL', director: '알레산드로 카를로니, 에리카 리비노자', cast: '빌 헤이더(목소리)',
+      audience: 6022, screens: 396, formats: ['2D', '4D'], brands: ['cgv', 'megabox'], guess: ['age', 'formats'],
+      story: '비 오는 날 집 안에서 심심해하던 남매에게 모자 쓴 고양이가 찾아오며 벌어지는 엉뚱한 소동. 닥터 수스의 그림책이 원작인 애니메이션.',
+      poster: { c1: '#d7263d', c2: '#1e4fa8', emoji: '🎩', title: '모자 쓴 고양이', sub: '', tag: '말썽꾸러기 고양이가 찾아왔다' } },
+    { id: 'scrooge', title: '스크루지: 크리스마스 캐럴', eng: 'Scrooge: A Christmas Carol',
+      release: '2026-11-11', genre: '애니메이션, 가족', nation: '-', runtime: null, age: 'ALL', director: '', cast: '',
+      audience: 4605, screens: 415, formats: ['2D'], brands: ['cgv', 'megabox'], guess: ['age', 'genre'],
+      story: '찰스 디킨스의 「크리스마스 캐럴」을 바탕으로, 구두쇠 스크루지가 크리스마스 이브에 특별한 경험을 하게 되는 이야기.',
+      poster: { c1: '#b22222', c2: '#0e3b2e', emoji: '🎄', title: '스크루지', sub: '', tag: '크리스마스 캐럴' } },
+    // ---- 상영예정작 ----
+    { id: 'imhero', title: '임영웅 | 아임 히어로 더 스타디움 2', eng: 'IM HERO THE STADIUM 2',
+      release: '2026-11-18', genre: '공연실황', nation: '한국', runtime: null, age: 'ALL', director: '', cast: '임영웅',
+      presale: 14.8, formats: ['2D', 'PLF', '4D'], brands: ['cgv'], exclusive: 'CGV 단독', guess: ['age'],
+      story: '가수 임영웅의 스타디움 공연 ‘아임 히어로 – 더 스타디움 2’를 담은 공연 실황 영화. 2026년 9월 고양에서 열린 무대를 IMAX·4DX 등 특별관에서 만날 수 있다.',
+      poster: { c1: '#4fc3f7', c2: '#0a2a66', emoji: '🎤', title: '아임 히어로 2', sub: '임영웅', tag: 'THE STADIUM 2' } },
+    { id: 'snow', title: '폭설', eng: 'Heavy Snow',
+      release: '2026-11-18', genre: '미스터리, 드라마', nation: '한국', runtime: null, age: '15', director: '홍의정, 박선우', cast: '김윤석, 구교환',
+      formats: ['2D', 'PREMIUM'], brands: ['cgv', 'megabox'], guess: ['age'],
+      story: '폭설로 고립된 시골 기차역. 퇴직을 앞둔 역장 갑수(김윤석)와 새로 온 후임 현택(구교환) 앞에서 의문의 시신이 발견된다.',
+      poster: { c1: '#c9d6e3', c2: '#243344', emoji: '❄️', title: '폭설', sub: '', tag: '고립된 기차역, 의문의 시신' } },
+    { id: 'sadtropics', title: '슬픈 열대', eng: 'Sad Tropics',
+      release: '2026-11-25', genre: '드라마', nation: '한국', runtime: null, age: '15', director: '', cast: '김명민',
+      formats: ['2D'], brands: ['cgv', 'megabox'], guess: ['age', 'genre'],
+      story: '김명민 주연의 한국 영화. 11월 25일 개봉 예정.',
+      poster: { c1: '#e0a458', c2: '#0f3d2e', emoji: '🌴', title: '슬픈 열대', sub: '', tag: '11월 25일 개봉' } },
+    { id: 'avengers', title: '어벤져스: 둠스데이', eng: 'Avengers: Doomsday',
+      release: '2026-12-16', genre: '액션, SF', nation: '미국', runtime: null, age: '12', director: '안소니 루소, 조 루소', cast: '로버트 다우니 주니어, 크리스 헴스워스, 페드로 파스칼, 플로렌스 퓨',
+      formats: ['2D', 'PLF', '4D', 'WIDE', 'PREMIUM'], brands: ['cgv', 'megabox'], guess: ['age'],
+      story: '‘어벤져스: 엔드게임’(2019) 이후 7년 만에 돌아오는 어벤져스 시리즈 신작.',
+      poster: { c1: '#5a189a', c2: '#120b1f', emoji: '⚡', title: '어벤져스', sub: '둠스데이', tag: '12월 16일 대개봉' } },
+    { id: 'dune3', title: '듄: 파트 3', eng: 'Dune: Part Three',
+      release: '2026-12-16', genre: 'SF, 액션', nation: '미국', runtime: null, age: '12', director: '드니 빌뇌브', cast: '티모시 샬라메, 젠데이아, 로버트 패틴슨',
+      formats: ['2D', 'PLF', '4D', 'WIDE'], brands: ['cgv', 'megabox'], guess: ['age'],
+      story: '드니 빌뇌브 감독의 ‘듄’ 시리즈를 마무리하는 세 번째 이야기.',
+      poster: { c1: '#b86b2b', c2: '#2a1608', emoji: '🪐', title: '듄', sub: '파트 3', tag: '대서사의 마지막 장' } },
+  ];
+  const MOVIE_MAP = new Map(MOVIES.map(m => [m.id, m]));
+  const movieById = id => MOVIE_MAP.get(id);
+
+  /* =====================================================================
+   * 2. 브랜드(CGV / 메가박스)별 설정
+   * ===================================================================== */
+  const BRANDS = {
+    cgv: {
+      name: 'CGV', color: '#FB4357', chart: '무비차트', scoreName: '에그지수',
+      formats: { '2D': '2D', PLF: 'IMAX', '4D': '4DX', WIDE: 'SCREENX', PREMIUM: 'GOLD CLASS' },
+      halls: { PLF: 'IMAX관', '4D': '4DX관', WIDE: 'SCREENX관', PREMIUM: 'GOLD CLASS' },
+      grades: ['WELCOME', 'VIP', 'VVIP'],
+      defaultTheater: 'cgv-용산아이파크몰',
+      special: [
+        { fmt: 'PLF', desc: '가장 크고 선명한 화면' },
+        { fmt: '4D', desc: '움직이는 의자로 오감 체험' },
+        { fmt: 'WIDE', desc: '양옆 벽까지 펼쳐지는 화면' },
+        { fmt: 'PREMIUM', desc: '편안한 리클라이너 좌석' },
+      ],
+      hero: [
+        ['imhero', 'CGV 단독', '11월 18일, 스크린에서 다시 만나는 그 무대'],
+        ['fall2', 'NEW', '3,300m 절벽 위에서 펼쳐지는 생존 스릴러'],
+        ['snow', '11.18 개봉', '폭설에 갇힌 기차역, 그곳의 미스터리'],
+        ['dune', '재개봉', 'IMAX · 4DX로 다시 보는 사막 행성'],
+        ['avengers', '12.16 개봉', '어벤져스, 7년 만의 귀환'],
+      ],
+    },
+    megabox: {
+      name: '메가박스', color: '#503396', chart: '박스오피스', scoreName: '실관람평점',
+      formats: { '2D': '2D', PLF: 'Dolby Cinema', '4D': 'MX4D', WIDE: null, PREMIUM: 'THE BOUTIQUE' },
+      halls: { PLF: 'Dolby Cinema', '4D': 'MX4D관', PREMIUM: 'THE BOUTIQUE' },
+      grades: ['일반', 'VIP', 'VVIP'],
+      defaultTheater: 'megabox-코엑스',
+      special: [
+        { fmt: 'PLF', desc: '돌비 비전 화면과 돌비 애트모스 사운드' },
+        { fmt: '4D', desc: '바람 · 물 · 움직임까지 느끼는 4D' },
+        { fmt: 'PREMIUM', desc: '프라이빗한 프리미엄 상영관' },
+      ],
+      hero: [
+        ['fall2', 'NEW', '3,300m 절벽 위에서 펼쳐지는 생존 스릴러'],
+        ['interview', 'HOT', '6명의 지원자, 단 1명의 합격자'],
+        ['snow', '11.18 개봉', '폭설에 갇힌 기차역, 그곳의 미스터리'],
+        ['lalaland', '재개봉', '다시 만나는 별들의 도시'],
+        ['avengers', '12.16 개봉', '어벤져스, 7년 만의 귀환'],
+      ],
+    },
+  };
+
+  /* 극장 목록 (지역별). 두 번째 값은 그 극장에 있는 특별관 (예시) */
+  const THEATER_DATA = {
+    cgv: [
+      ['서울', [['용산아이파크몰', 'PLF 4D WIDE PREMIUM'], ['강남', ''], ['왕십리', 'PLF 4D'], ['영등포', '4D WIDE'], ['홍대', '4D'], ['건대입구', '4D'], ['여의도', 'PLF'], ['천호', 'PLF'], ['압구정', 'PREMIUM'], ['목동', ''], ['신촌아트레온', ''], ['대학로', ''], ['상봉', ''], ['명동', '']]],
+      ['경기', [['판교', 'PLF 4D'], ['광교', 'PLF'], ['일산', '4D'], ['동탄', 'WIDE'], ['범계', '4D'], ['평촌', ''], ['수원', ''], ['김포풍무', '']]],
+      ['인천', [['인천', '4D'], ['인천연수', ''], ['부평', ''], ['계양', '']]],
+      ['대전/충청', [['대전', 'PLF 4D'], ['천안', ''], ['청주성안길', '']]],
+      ['대구', [['대구', '4D'], ['대구현대', '']]],
+      ['부산/울산', [['센텀시티', 'PLF 4D WIDE PREMIUM'], ['서면', '4D'], ['울산삼산', '']]],
+      ['광주/전라', [['광주터미널', '4D'], ['전주고사', '']]],
+      ['강원', [['춘천', ''], ['원주', '']]],
+      ['제주', [['제주', '']]],
+    ],
+    megabox: [
+      ['서울', [['코엑스', 'PLF 4D PREMIUM'], ['성수', 'PREMIUM'], ['강남', ''], ['홍대', ''], ['목동', 'PREMIUM'], ['상암월드컵경기장', ''], ['센트럴', ''], ['동대문', ''], ['마곡', 'PLF'], ['송파파크하비오', ''], ['신촌', ''], ['군자', '']]],
+      ['경기', [['하남스타필드', 'PLF 4D'], ['고양스타필드', ''], ['남양주현대아울렛 스페이스원', 'PLF'], ['수원AK플라자', 'PLF'], ['안성스타필드', 'PLF'], ['킨텍스', '4D']]],
+      ['인천', [['송도', 'PLF 4D'], ['청라지젤', ''], ['검단', '']]],
+      ['대전/충청', [['대전신세계 아트앤사이언스', 'PLF 4D'], ['천안', '']]],
+      ['대구', [['대구신세계(동대구)', 'PLF'], ['대구이시아', '']]],
+      ['부산/경남', [['해운대(장산)', '4D'], ['부산대', ''], ['창원', '']]],
+      ['광주/전라', [['광주상무', ''], ['전주객사', '']]],
+      ['강원', [['원주', ''], ['춘천석사', '']]],
+      ['제주', [['제주', '']]],
+    ],
+  };
+  const THEATERS = {};   // 브랜드 → 극장 배열
+  const REGIONS = {};    // 브랜드 → 지역 이름 배열
+  const THEATER_MAP = new Map();
+  Object.entries(THEATER_DATA).forEach(([brand, regions]) => {
+    THEATERS[brand] = [];
+    REGIONS[brand] = regions.map(r => r[0]);
+    regions.forEach(([region, list]) => list.forEach(([name, halls]) => {
+      const t = { id: `${brand}-${name}`, brand, name, region, halls: halls ? halls.split(' ') : [] };
+      THEATERS[brand].push(t);
+      THEATER_MAP.set(t.id, t);
+    }));
+  });
+  const theaterById = id => THEATER_MAP.get(id);
+
+  /* 상영관별 좌석 배치: rows(줄 수), cols(한 줄 좌석 수), aisles(이 번호 뒤에 통로), wheel(휠체어석) */
+  const LAYOUTS = {
+    '2D': { rows: 10, cols: 16, aisles: [4, 12], wheel: ['J1', 'J2', 'J15', 'J16'] },
+    PLF: { rows: 14, cols: 22, aisles: [5, 17], wheel: [] },
+    '4D': { rows: 8, cols: 12, aisles: [6], wheel: [] },
+    WIDE: { rows: 11, cols: 18, aisles: [4, 14], wheel: [] },
+    PREMIUM: { rows: 4, cols: 8, aisles: [2, 6], wheel: [] },
+  };
+
+  /* 가격 (예시): 포맷별 일반 요금 */
+  const PRICE = { '2D': 15000, PLF: 20000, '4D': 21000, WIDE: 17000, PREMIUM: 40000 };
+  const PEOPLE = [
+    { k: 'adult', label: '일반' },
+    { k: 'teen', label: '청소년' },
+    { k: 'senior', label: '경로' },
+    { k: 'special', label: '우대' },
+  ];
+  const PAY_METHODS = [['card', '신용/체크카드'], ['kakao', '카카오페이'], ['naver', '네이버페이'], ['toss', '토스페이'], ['payco', 'PAYCO'], ['phone', '휴대폰 결제']];
+  const AGE_INFO = {
+    ALL: { label: '전체관람가' },
+    '12': { label: '12세이상관람가', msg: '만 12세 미만 고객은 부모님 또는 보호자를 동반해야 관람할 수 있습니다.' },
+    '15': { label: '15세이상관람가', msg: '만 15세 미만 고객은 부모님 또는 보호자를 동반해야 관람할 수 있습니다.' },
+    '19': { label: '청소년관람불가', msg: '만 18세 미만(고등학생 포함) 고객은 보호자를 동반해도 관람할 수 없습니다.' },
+  };
+  const GUESS_LABEL = { age: '관람등급', genre: '장르', director: '감독', cast: '출연', formats: '특별관 편성' };
+  const BOOK_DAYS = 14;   // 오늘부터 며칠까지 예매할 수 있는지
+
+  /* =====================================================================
+   * 3. 작은 도구 함수들
+   * ===================================================================== */
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const won = n => n.toLocaleString('ko-KR') + '원';
+  const pad = n => String(n).padStart(2, '0');
+  const hm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+  const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const todayKey = () => keyOf(new Date());
+  const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
+  const diffDays = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
+  const prettyDate = k => { const d = fromKey(k); return `${d.getMonth() + 1}.${pad(d.getDate())}(${WEEK[d.getDay()]})`; };
+  const dotDate = k => k.replace(/-/g, '.');
+  const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+
+  // 같은 글자를 넣으면 항상 같은 숫자가 나오는 함수 (시간표 · 좌석을 매번 똑같이 만들기 위해)
+  function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+
+  // 아이콘 (선 그림)
+  const sv = (p, s = 24, extra = '') => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${p}</svg>`;
+  const P = {
+    home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    ticket: '<path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.4"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10z"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8S10.5 3 8 4.2 9 8 12 8zm0 0s1.5-5 4-3.8S15 8 12 8z"/>',
+    popcorn: '<path d="M6 9l1.5 12h9L18 9"/><path d="M5.5 9a2.5 2.5 0 0 1 2-4 3 3 0 0 1 4.5-1.5A3 3 0 0 1 16.5 5a2.5 2.5 0 0 1 2 4z"/><path d="M10 9l.5 12M14 9l-.5 12"/>',
+    sparkle: '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  };
+  const ICON = name => sv(P[name]);
+  const ICON_S = (name, s) => sv(P[name], s);
+  const STAR = s => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path fill="currentColor" d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/></svg>`;
+
+  /* =====================================================================
+   * 4. 저장되는 상태 (localStorage)
+   * ===================================================================== */
+  const STORE_KEY = 'cinema-clone-v1';
+  function load() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } }
+  const saved = load();
+  const state = {
+    brand: BRANDS[saved.brand] ? saved.brand : 'cgv',
+    tab: 'home',            // 지금 보고 있는 탭
+    chartTab: 'now',        // 'now' 무비차트 / 'soon' 상영예정작
+    sort: 'rate',           // 영화 탭 정렬
+    region: 0,              // 극장 탭에서 고른 지역 번호
+    fav: Object.assign({ cgv: [], megabox: [] }, saved.fav),
+    points: Object.assign({ cgv: 2500, megabox: 2500 }, saved.points),
+    bookings: Array.isArray(saved.bookings) ? saved.bookings : [],
+    reviews: saved.reviews && typeof saved.reviews === 'object' ? saved.reviews : {},
+    likes: Array.isArray(saved.likes) ? saved.likes : [],
+    recent: Array.isArray(saved.recent) ? saved.recent : [],
+  };
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        brand: state.brand, fav: state.fav, points: state.points, bookings: state.bookings,
+        reviews: state.reviews, likes: state.likes, recent: state.recent,
+      }));
+    } catch (e) { /* 저장이 막혀 있어도 화면은 그대로 동작합니다 */ }
+  }
+  const B = () => BRANDS[state.brand];
+  const fmtLabel = (fmt, brand = state.brand) => BRANDS[brand].formats[fmt];
+  const isFav = id => state.fav[state.brand].includes(id);
+  let mainDirty = false;   // 겹친 화면을 닫을 때 본문을 다시 그려야 하는지
+
+  /* =====================================================================
+   * 5. 차트 계산 (예매율 · 순위)
+   *  - 상영 중인 영화의 예매율은 KOBIS 일일 관객수 점유율로 대신 표시합니다.
+   * ===================================================================== */
+  function chart() {
+    const today = todayKey();
+    const list = MOVIES.filter(m => m.brands.includes(state.brand));
+    const now = list.filter(m => m.release <= today);
+    const soon = list.filter(m => m.release > today);
+    const total = now.reduce((s, m) => s + (m.audience || 0), 0);
+    now.forEach(m => { m.rate = m.audience ? (m.audience / total) * 100 : (m.presale || 0); });
+    now.sort((a, b) => b.rate - a.rate);
+    now.forEach((m, i) => { m.rank = i + 1; });
+    soon.forEach(m => { m.rate = m.presale || 0; m.rank = null; });
+    soon.sort((a, b) => a.release.localeCompare(b.release) || b.rate - a.rate);
+    return { now, soon };
+  }
+  const isUpcoming = m => m.release > todayKey();
+  const bookable = m => m.brands.includes(state.brand) && diffDays(todayKey(), m.release) < BOOK_DAYS;
+  const ddayText = m => { const n = diffDays(todayKey(), m.release); return n <= 0 ? 'D-DAY' : `D-${n}`; };
+  const bookableMovies = () => { const { now, soon } = chart(); return [...now, ...soon.filter(bookable)]; };
+
+  function score(m) {
+    const rs = state.reviews[m.id] || [];
+    if (!rs.length) return null;
+    const avg = rs.reduce((s, r) => s + r.star, 0) / rs.length;
+    return { count: rs.length, text: state.brand === 'cgv' ? `${Math.round((avg / 5) * 100)}%` : (avg * 2).toFixed(1) };
+  }
+
+  /* =====================================================================
+   * 6. 상영시간표 · 좌석 만들기 (예시 데이터를 규칙에 따라 자동 생성)
+   * ===================================================================== */
+  const SHOWS = new Map();       // 회차 id → 회차 정보
+  const showCache = new Map();   // 극장|영화|날짜 → 회차 목록
+  const soldCache = new Map();   // 회차 id → 미리 팔린 좌석
+
+  const popularity = m => m.screens ? Math.min(1, m.screens / 800) : (m.presale ? 0.95 : 0.6);
+
+  function makeShow(t, m, dateKey, fmt, hall, start, runtime) {
+    const id = `${t.id}|${m.id}|${dateKey}|${fmt}|${hall}|${start}`;
+    const lay = LAYOUTS[fmt];
+    const s = { id, theaterId: t.id, movieId: m.id, dateKey, fmt, hall, start, end: start + runtime, total: lay.rows * lay.cols };
+    SHOWS.set(id, s);
+    return s;
+  }
+
+  // 인기(가중치)에 비례해 영화 하나를 뽑습니다
+  function pickWeighted(list, r) {
+    const w = list.map(m => Math.pow(popularity(m), 1.5) + 0.05);
+    let x = r() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < list.length; i++) { x -= w[i]; if (x <= 0) return list[i]; }
+    return list[list.length - 1];
+  }
+
+  // 극장 하나의 하루 전체 시간표: 상영관마다 하루 일정을 만들고, 회차마다 영화를 배정합니다
+  // (실제 극장처럼 한 관에서 영화가 바뀌기도 하고, 같은 관에 두 영화가 겹치지 않습니다)
+  function theaterDay(t, dateKey) {
+    const key = `${t.id}|${dateKey}`;
+    if (showCache.has(key)) return showCache.get(key);
+    const r = rng(hashStr(key));
+    const movies = MOVIES.filter(m => m.brands.includes(t.brand) && dateKey >= m.release);
+    const list = [];
+    const fillHall = (fmt, hall, cands, first, last, gap, switchRate) => {
+      if (!cands.length) return;
+      let m = pickWeighted(cands, r);
+      let start = first + Math.floor(r() * 20) * 5;
+      while (start <= last) {
+        if (r() < switchRate) m = pickWeighted(cands, r);
+        const runtime = m.runtime || 110;
+        list.push(makeShow(t, m, dateKey, fmt, hall, start, runtime));
+        start = Math.ceil((start + runtime + gap + Math.floor(r() * 4) * 5) / 5) * 5;
+      }
+    };
+    // 일반관(2D): 극장마다 6~10개 관
+    const hallCount = 6 + (hashStr(t.id) % 5);
+    const twoD = movies.filter(m => m.formats.includes('2D'));
+    for (let no = 1; no <= hallCount; no++) fillHall('2D', `${no}관`, twoD, 7 * 60 + 40, 24 * 60 + 30, 15, 0.3);
+    // 특별관: 이 극장에 있는 것만
+    t.halls.forEach(fmt => {
+      if (!BRANDS[t.brand].formats[fmt]) return;
+      fillHall(fmt, BRANDS[t.brand].halls[fmt], movies.filter(m => m.formats.includes(fmt)), 8 * 60 + 30, 24 * 60 + 20, 20, 0.45);
+    });
+    list.sort((a, b) => a.start - b.start);
+    showCache.set(key, list);
+    return list;
+  }
+  const getShows = (t, m, dateKey) => theaterDay(t, dateKey).filter(s => s.movieId === m.id);
+
+  const rowName = i => String.fromCharCode(65 + i);
+
+  // 이 회차에서 이미 팔린 좌석 = 미리 정해 둔 좌석 + 내가 예매한 좌석
+  function soldSeats(show) {
+    if (!soldCache.has(show.id)) {
+      const r = rng(hashStr('seat|' + show.id));
+      const m = movieById(show.movieId);
+      const lay = LAYOUTS[show.fmt];
+      const day = fromKey(show.dateKey).getDay();
+      let fill = 0.1 + popularity(m) * 0.3;
+      if (show.start >= 17 * 60 && show.start < 22 * 60) fill += 0.22;   // 저녁 시간은 붐빔
+      if (day === 0 || day === 6) fill += 0.15;                            // 주말도 붐빔
+      if (show.start < 10 * 60) fill -= 0.08;                              // 조조는 한산
+      fill -= Math.max(0, diffDays(todayKey(), show.dateKey)) * 0.03;      // 먼 날짜일수록 한산
+      fill = Math.max(0.02, Math.min(0.88, fill));
+      const set = new Set();
+      for (let ri = 0; ri < lay.rows; ri++) {
+        const rowPref = ri > lay.rows * 0.3 && ri < lay.rows * 0.85 ? 1.2 : 0.7;   // 가운데 줄이 먼저 팔림
+        for (let c = 1; c <= lay.cols; c++) {
+          const dist = Math.abs(c - (lay.cols + 1) / 2) / (lay.cols / 2);
+          if (r() < fill * rowPref * (1.25 - 0.6 * dist)) set.add(rowName(ri) + c);
+        }
+      }
+      soldCache.set(show.id, set);
+    }
+    const set = new Set(soldCache.get(show.id));
+    state.bookings.forEach(b => { if (b.showId === show.id && b.status !== 'cancel') b.seats.forEach(s => set.add(s)); });
+    return set;
+  }
+
+  // 한 사람 요금 (예시 규칙: 조조 -3,000 / 주말 +1,000 / 청소년 -3,000 / 경로 · 우대 할인)
+  function unitPrice(kind, show) {
+    let p = PRICE[show.fmt];
+    const day = fromKey(show.dateKey).getDay();
+    if (day === 0 || day === 6 || (day === 5 && show.start >= 18 * 60)) p += 1000;
+    if (show.start < 10 * 60) p -= 3000;
+    if (kind === 'teen') p -= 3000;
+    if (kind === 'senior') p = Math.max(5000, p - 8000);
+    if (kind === 'special') p = Math.max(5000, p - 10000);
+    return p;
+  }
+  const peopleCount = d => PEOPLE.reduce((s, p) => s + d.people[p.k], 0);
+  const calcTotal = (d, show) => PEOPLE.reduce((s, p) => s + d.people[p.k] * unitPrice(p.k, show), 0);
+  const peopleText = people => PEOPLE.filter(p => people[p.k]).map(p => `${p.label} ${people[p.k]}`).join(', ');
+  const sortSeats = arr => [...arr].sort((a, b) => a[0].localeCompare(b[0]) || parseInt(a.slice(1)) - parseInt(b.slice(1)));
+
+  /* =====================================================================
+   * 7. 화면 조각을 만드는 함수들
+   * ===================================================================== */
+  const ageBadge = (age, cls = '') => `<span class="age age-${age} ${cls}" title="${AGE_INFO[age].label}">${age}</span>`;
+  const wordmark = (brand = state.brand) => brand === 'cgv' ? '<span class="wm wm--cgv">CGV</span>' : '<span class="wm wm--megabox">MEGABOX</span>';
+
+  function poster(m) {
+    const p = m.poster;
+    return `<div class="poster" style="--c1:${p.c1};--c2:${p.c2}">
+      <span class="poster__emoji" aria-hidden="true">${p.emoji}</span>
+      <span class="poster__text">${p.sub ? `<i>${esc(p.sub)}</i>` : ''}<b>${esc(p.title)}</b><small>${esc(p.tag)}</small></span>
+    </div>`;
+  }
+  const thumb = m => `<span class="thumb">${poster(m)}</span>`;
+
+  function metaLine(m, isNow) {
+    const sc = score(m);
+    const left = isNow ? `예매율 <b>${m.rate.toFixed(1)}%</b>` : (m.presale ? `예매율 <b>${m.presale}%</b>` : `<b>${dotDate(m.release).slice(5)}</b> 개봉`);
+    return left + (sc ? ` · ${B().scoreName} <b>${sc.text}</b>` : '');
+  }
+
+  function chartCard(m, isNow) {
+    return `<div class="mcard">
+      <button class="mcard__poster" data-act="movie" data-id="${m.id}" aria-label="${esc(m.title)} 상세">
+        ${poster(m)}${ageBadge(m.age)}
+        ${isNow ? `<span class="rank">${m.rank}</span>` : `<span class="dday">${ddayText(m)}</span>`}
+        ${m.exclusive && !isNow ? `<span class="excl">${esc(m.exclusive)}</span>` : ''}
+      </button>
+      <p class="mcard__title">${esc(m.title)}</p>
+      <p class="mcard__meta">${metaLine(m, isNow)}</p>
+      <button class="btn-book ${bookable(m) ? '' : 'off'}" data-act="book-movie" data-id="${m.id}">${bookable(m) ? '예매' : '예매 오픈 전'}</button>
+    </div>`;
+  }
+
+  function topbarHTML() {
+    const titles = { movies: '영화', theaters: '극장', my: 'MY' };
+    const left = state.tab === 'home'
+      ? `<button class="logo" data-act="brand-sheet" aria-label="영화관 브랜드 바꾸기">${wordmark()}<span class="logo__caret">바꾸기 ▾</span></button>`
+      : `<h1 class="topbar__title">${titles[state.tab]}</h1>`;
+    return `${left}<div class="topbar__icons">
+      <button class="icon-btn" data-act="search" aria-label="검색">${ICON('search')}</button>
+      <button class="icon-btn" data-act="tab" data-tab="my" aria-label="내 예매 내역">${ICON('ticket')}</button>
+    </div>`;
+  }
+
+  /* ---------- 홈 ---------- */
+  function heroHTML() {
+    const slides = B().hero.map(([id, chip, copy]) => ({ m: movieById(id), chip, copy })).filter(x => x.m && x.m.brands.includes(state.brand));
+    return `<section class="hero" aria-label="추천 영화">
+      <div class="hero__track" id="hero-track">
+        ${slides.map(({ m, chip, copy }) => `
+          <article class="hero__slide" style="--c1:${m.poster.c1};--c2:${m.poster.c2}" data-act="movie" data-id="${m.id}">
+            <span class="hero__emoji" aria-hidden="true">${m.poster.emoji}</span>
+            <div class="hero__body">
+              <span class="chip">${esc(chip)}</span> ${ageBadge(m.age)}
+              <h2>${esc(m.title)}</h2>
+              <p>${esc(copy)}</p>
+              <div class="hero__btns">
+                <button class="hero__btn" data-act="book-movie" data-id="${m.id}">${bookable(m) ? '예매하기' : `${dotDate(m.release).slice(5)} 개봉`}</button>
+                <button class="hero__btn hero__btn--line" data-act="movie" data-id="${m.id}">상세정보</button>
+              </div>
+            </div>
+          </article>`).join('')}
+      </div>
+      <div class="hero__dots">${slides.map((_, i) => `<button class="${i === 0 ? 'on' : ''}" data-act="hero-go" data-i="${i}" aria-label="${i + 1}번째 배너"></button>`).join('')}</div>
+    </section>`;
+  }
+
+  function chartSectionHTML() {
+    const { now, soon } = chart();
+    const isNow = state.chartTab === 'now';
+    const list = isNow ? now : soon;
+    return `<section class="sec" id="sec-chart">
+      <div class="sec__head">
+        <div class="seg">
+          <button class="${isNow ? 'on' : ''}" data-act="chart-tab" data-v="now">${B().chart}</button>
+          <button class="${isNow ? '' : 'on'}" data-act="chart-tab" data-v="soon">상영예정작</button>
+        </div>
+        <button class="more" data-act="tab" data-tab="movies">전체보기 ${ICON_S('right', 14)}</button>
+      </div>
+      <div class="hscroll">${list.map(m => chartCard(m, isNow)).join('')}</div>
+      <p class="src">${isNow ? `예매율은 KOBIS ${DATA_DATE} 일일 관객수 점유율로 대신 표시했어요.` : '예매 오픈 여부는 개봉 2주 전부터 열리는 것으로 가정했어요.'}</p>
+    </section>`;
+  }
+
+  function homeHTML() {
+    const b = B();
+    const quick = [['movies', b.chart, 'film'], ['theaters', '극장', 'pin'], ['special', '특별관', 'sparkle'], ['event', '이벤트', 'gift'], ['store', '스토어', 'popcorn']];
+    const events = [
+      ['🎓', '#ffe7c2', '수험생 응원 할인', '수험표를 보여 주면 관람료 할인 (예시)'],
+      ['🎟️', '#e4ecff', '첫 예매 포인트', '처음 예매하면 포인트 적립 (예시)'],
+      ['🍿', '#ffe0e4', '팝콘 콤보 할인', '예매하고 매점 콤보 할인 받기 (예시)'],
+    ];
+    return `${heroHTML()}
+      <nav class="quick" aria-label="바로가기">${quick.map(([v, label, ico]) => `<button data-act="quick" data-v="${v}"><span class="q-ico">${ICON(ico)}</span>${label}</button>`).join('')}</nav>
+      ${chartSectionHTML()}
+      <section class="sec" id="sec-special">
+        <div class="sec__head"><h3>특별관</h3></div>
+        <div class="hscroll">${b.special.map(s => `<button class="spcard spcard--${s.fmt}" data-act="special" data-fmt="${s.fmt}"><b>${fmtLabel(s.fmt)}</b><span>${s.desc}</span></button>`).join('')}</div>
+      </section>
+      <section class="sec" id="sec-event">
+        <div class="sec__head"><h3>이벤트</h3><button class="more" data-act="event">전체보기 ${ICON_S('right', 14)}</button></div>
+        <div class="hscroll">${events.map(([e, bg, t, s]) => `<button class="evcard" data-act="event"><div class="evcard__img" style="background:${bg}">${e}</div><div class="evcard__txt"><b>${t}</b><span>${s}</span></div></button>`).join('')}</div>
+      </section>
+      <div class="notice"><b>공지</b><span>학습용으로 만든 화면이에요. 실제 예매 · 결제는 되지 않아요.</span></div>
+      <footer class="foot">
+        <strong>데이터 출처</strong><br>
+        상영작 · 개봉일 · 일일 관객수 · 스크린 수: KOBIS(영화진흥위원회) ${DATA_DATE} 일일 박스오피스<br>
+        개봉 예정작: 2026.11 언론 보도<br>
+        상영시간표 · 좌석 · 가격 · 이벤트 · 극장별 특별관은 예시값이에요.<br>
+        포스터는 실제 이미지 대신 색과 이모지로 만든 그림이에요.
+      </footer>`;
+  }
+
+  /* ---------- 영화 탭 ---------- */
+  function moviesHTML() {
+    const { now, soon } = chart();
+    const isNow = state.chartTab === 'now';
+    const list = [...(isNow ? now : soon)];
+    const sort = !isNow && state.sort === 'rate' ? 'date' : state.sort;
+    if (sort === 'date') list.sort((a, b) => isNow ? b.release.localeCompare(a.release) : a.release.localeCompare(b.release));
+    if (sort === 'name') list.sort((a, b) => a.title.localeCompare(b.title, 'ko'));
+    const sorts = isNow ? [['rate', '예매율순'], ['date', '최신개봉순'], ['name', '가나다순']] : [['date', '개봉일순'], ['name', '가나다순']];
+    return `<div class="tabs2">
+        <button class="${isNow ? 'on' : ''}" data-act="chart-tab" data-v="now">${B().chart}</button>
+        <button class="${isNow ? '' : 'on'}" data-act="chart-tab" data-v="soon">상영예정작</button>
+      </div>
+      <div class="sortbar">${sorts.map(([v, l]) => `<button class="${sort === v ? 'on' : ''}" data-act="sort" data-v="${v}">${l}</button>`).join('')}<span class="muted">${list.length}편</span></div>
+      <div class="mgrid">${list.map(m => `
+        <div class="gcard">
+          <button class="gcard__poster" data-act="movie" data-id="${m.id}" aria-label="${esc(m.title)} 상세">
+            ${poster(m)}${ageBadge(m.age)}
+            ${isNow ? `<span class="rank">${m.rank}</span>` : `<span class="dday">${ddayText(m)}</span>`}
+            ${m.exclusive ? `<span class="excl" style="${isNow ? 'left:auto;right:6px' : ''}">${esc(m.exclusive)}</span>` : ''}
+          </button>
+          <h4>${esc(m.title)}</h4>
+          <p>${metaLine(m, isNow)}</p>
+          <p>${m.rerelease ? '재개봉 · ' : ''}${dotDate(m.release)} ${isUpcoming(m) ? '개봉예정' : '개봉'}</p>
+          <button class="btn-book ${bookable(m) ? '' : 'off'}" data-act="book-movie" data-id="${m.id}">${bookable(m) ? '예매' : '예매 오픈 전'}</button>
+        </div>`).join('')}
+      </div>
+      <p class="src" style="padding-bottom:24px">${isNow ? `순위 · 예매율: KOBIS ${DATA_DATE} 일일 관객수 기준` : '개봉일은 2026.11 언론 보도 기준'}</p>`;
+  }
+
+  /* ---------- 극장 탭 ---------- */
+  function hallBadges(t) {
+    return t.halls.filter(h => fmtLabel(h, t.brand)).map(h => `<i class="fmt fmt-${h}">${fmtLabel(h, t.brand)}</i>`).join('');
+  }
+  function theatersHTML() {
+    const regs = REGIONS[state.brand];
+    const ri = Math.min(state.region, regs.length - 1);
+    const favs = state.fav[state.brand].map(theaterById).filter(Boolean);
+    const list = THEATERS[state.brand].filter(t => t.region === regs[ri]);
+    return `<section class="favbox">
+        <h3>자주가는 극장</h3>
+        ${favs.length
+          ? `<div class="favchips">${favs.map(t => `<button data-act="theater" data-id="${esc(t.id)}">${esc(t.name)}</button>`).join('')}</div>`
+          : '<p class="muted">극장 옆 ★을 눌러 자주가는 극장을 등록해 보세요.</p>'}
+      </section>
+      <div class="tcols">
+        <div class="tcols__regions">${regs.map((r, i) => `<button class="${i === ri ? 'on' : ''}" data-act="region" data-i="${i}">${r}<small>${THEATERS[state.brand].filter(t => t.region === r).length}</small></button>`).join('')}</div>
+        <ul class="tcols__list">${list.map(t => `
+          <li>
+            <button class="trow" data-act="theater" data-id="${esc(t.id)}"><span class="trow__name">${esc(t.name)}</span><span class="trow__halls">${hallBadges(t)}</span></button>
+            <button class="favbtn ${isFav(t.id) ? 'on' : ''}" data-act="fav" data-id="${esc(t.id)}" aria-label="자주가는 극장 ${isFav(t.id) ? '해제' : '등록'}">${STAR(22)}</button>
+          </li>`).join('')}
+        </ul>
+      </div>`;
+  }
+
+  /* ---------- MY 탭 ---------- */
+  function bookingStatus(b) {
+    if (b.status === 'cancel') return 'cancel';
+    const endAt = fromKey(b.dateKey).getTime() + b.end * 60000;
+    return Date.now() > endAt ? 'watched' : 'reserved';
+  }
+  const STATUS_LABEL = { reserved: '예매완료', watched: '관람완료', cancel: '취소완료' };
+
+  function myHTML() {
+    chart();   // 보고싶어 목록의 예매율 · 순위 최신화
+    const mine = state.bookings.filter(b => b.brand === state.brand);
+    const active = mine.filter(b => b.status !== 'cancel');
+    const g = B().grades;
+    const grade = active.length >= 5 ? g[2] : active.length >= 2 ? g[1] : g[0];
+    const reviewCount = Object.values(state.reviews).reduce((s, arr) => s + arr.length, 0);
+    const liked = state.likes.map(movieById).filter(m => m && m.brands.includes(state.brand));
+    return `<section class="profile">
+        <div class="avatar">${ICON_S('user', 30)}</div>
+        <div><span class="grade">${grade}</span><h2>게스트님</h2><p>로그인 없이 이용 중 · 이 브라우저에만 저장돼요</p></div>
+      </section>
+      <div class="mystats">
+        <div><small>포인트</small><b>${state.points[state.brand].toLocaleString()}P</b></div>
+        <div><small>예매</small><b>${active.length}건</b></div>
+        <div><small>관람평</small><b>${reviewCount}개</b></div>
+      </div>
+      <section class="sec">
+        <div class="sec__head"><h3>예매내역 <span>${mine.length || ''}</span></h3></div>
+        ${mine.length ? mine.map(bookingItemHTML).join('') : `<div class="empty">아직 예매한 영화가 없어요.<br><button class="btn-primary" data-act="book">예매하러 가기</button></div>`}
+      </section>
+      ${liked.length ? `<section class="sec"><div class="sec__head"><h3>보고싶어 한 영화</h3></div><div class="hscroll">${liked.map(m => chartCard(m, !isUpcoming(m))).join('')}</div></section>` : ''}
+      <section class="sec" style="padding-bottom:30px">
+        <div class="sec__head"><h3>설정</h3></div>
+        <ul class="menu">
+          <li><button data-act="brand-sheet">영화관 브랜드 바꾸기<span>${B().name}</span></button></li>
+          <li><button data-act="reset">저장된 데이터 모두 지우기<span>예매 · 관람평 · 즐겨찾기</span></button></li>
+        </ul>
+      </section>`;
+  }
+
+  function bookingItemHTML(b) {
+    const m = movieById(b.movieId), t = theaterById(b.theaterId);
+    if (!m || !t) return '';
+    const st = bookingStatus(b);
+    return `<article class="bitem ${st}">
+      <div class="thumb">${poster(m)}</div>
+      <div class="bitem__info">
+        <span class="status st-${st}">${STATUS_LABEL[st]}</span>
+        <b>${esc(m.title)}</b>
+        <p>${esc(t.name)} · ${esc(b.hall)} (${fmtLabel(b.fmt, b.brand)})</p>
+        <p>${prettyDate(b.dateKey)} ${hm(b.start)} ~ ${hm(b.end)}</p>
+        <p>${b.seats.join(', ')} · ${peopleText(b.people)} · ${won(b.paid)}</p>
+      </div>
+      <div class="bitem__btns">
+        <button class="primary" data-act="ticket" data-id="${b.id}">모바일 티켓</button>
+        ${st === 'reserved' ? `<button data-act="cancel" data-id="${b.id}">예매 취소</button>` : ''}
+        ${st === 'watched' ? `<button data-act="review-write" data-id="${m.id}">관람평 쓰기</button>` : ''}
+      </div>
+    </article>`;
+  }
+
+  /* ---------- 공통: 날짜 띠 · 시간표 ---------- */
+  function dateStrip(sel, act, movie) {
+    const today = todayKey();
+    let html = '', lastMonth = -1;
+    for (let i = 0; i < BOOK_DAYS; i++) {
+      const k = addDays(today, i), dt = fromKey(k), w = dt.getDay();
+      if (dt.getMonth() !== lastMonth) { html += `<span class="dates__month">${dt.getMonth() + 1}월</span>`; lastMonth = dt.getMonth(); }
+      const off = movie && k < movie.release;
+      html += `<button class="date ${k === sel ? 'on' : ''} ${w === 0 ? 'sun' : w === 6 ? 'sat' : ''}" data-act="${act}" data-k="${k}" ${off ? 'disabled' : ''}>
+        <small>${i === 0 ? '오늘' : i === 1 ? '내일' : WEEK[w]}</small><b>${dt.getDate()}</b></button>`;
+    }
+    return `<div class="dates" data-keep="dates">${html}</div>`;
+  }
+
+  function timeChip(s, nowMin) {
+    const remain = s.total - soldSeats(s).size;
+    const past = s.start <= nowMin;
+    const soldout = remain <= 0;
+    const tag = s.start < 10 * 60 ? '<i class="tag tag-morning">조조</i>' : s.start >= 23 * 60 ? '<i class="tag tag-night">심야</i>' : '';
+    return `<button class="time" data-act="pick-show" data-show="${esc(s.id)}" ${past || soldout ? 'disabled' : ''}>
+      ${tag}<b>${hm(s.start)}</b><span>~${hm(s.end)}</span><em>${past ? '마감' : soldout ? '매진' : `${remain}/${s.total}`}</em></button>`;
+  }
+
+  function scheduleHTML(t, k, list) {
+    const nowMin = k === todayKey() ? nowMinutes() : -1;
+    const multi = list.length > 1;
+    const blocks = list.map(m => {
+      const shows = getShows(t, m, k);
+      if (!shows.length) return '';
+      const groups = new Map();
+      shows.forEach(s => { const g = `${s.fmt}|${s.hall}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(s); });
+      const order = ['2D', 'PLF', '4D', 'WIDE', 'PREMIUM'];
+      const gh = [...groups.values()]
+        .sort((a, b) => order.indexOf(a[0].fmt) - order.indexOf(b[0].fmt))
+        .map(arr => `<div class="tgroup">
+          <p class="tgroup__head"><span class="fmt fmt-${arr[0].fmt}">${fmtLabel(arr[0].fmt, t.brand)}</span>${esc(arr[0].hall)}<span class="muted">· 총 ${arr[0].total}석</span></p>
+          <div class="times">${arr.map(s => timeChip(s, nowMin)).join('')}</div>
+        </div>`).join('');
+      const head = multi ? `<button class="tmovie__head" data-act="movie" data-id="${m.id}">${ageBadge(m.age)}<b>${esc(m.title)}</b><span class="tm-meta">${esc(m.genre.split(',')[0])}${m.runtime ? ` · ${m.runtime}분` : ''}</span></button>` : '';
+      return `<section class="tmovie">${head}${gh}</section>`;
+    }).join('');
+    return blocks || `<div class="bk-msg"><b>상영 일정이 없어요</b>다른 날짜나 극장을 선택해 주세요.</div>`;
+  }
+
+  /* ---------- QR 무늬 (예시, 실제로 읽히지 않습니다) ---------- */
+  function qrSVG(text) {
+    const n = 25, r = rng(hashStr(text));
+    const finders = [[0, 0], [n - 7, 0], [0, n - 7]];
+    let path = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let on = null;
+      for (const [fx, fy] of finders) {
+        const dx = x - fx, dy = y - fy;
+        if (dx >= -1 && dy >= -1 && dx <= 7 && dy <= 7) {
+          on = dx >= 0 && dy >= 0 && dx <= 6 && dy <= 6 && ((dx === 0 || dx === 6 || dy === 0 || dy === 6) || (dx >= 2 && dx <= 4 && dy >= 2 && dy <= 4));
+          break;
+        }
+      }
+      if (on === null) on = r() < 0.5;
+      if (on) path += `M${x} ${y}h1v1h-1z`;
+    }
+    return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="입장 코드 (예시)"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${path}" fill="#111"/></svg>`;
+  }
+
+  function ticketHTML(b) {
+    const m = movieById(b.movieId), t = theaterById(b.theaterId);
+    const st = bookingStatus(b);
+    return `<div class="ticket ${st}">
+      <div class="ticket__top" style="--c1:${m.poster.c1};--c2:${m.poster.c2}">
+        <span class="ticket__emoji" aria-hidden="true">${m.poster.emoji}</span>
+        <div>${ageBadge(m.age)} <span class="status st-${st}" style="background:#fff">${STATUS_LABEL[st]}</span><h3>${esc(m.title)}</h3><p>${fmtLabel(b.fmt, b.brand)} · ${esc(b.hall)}</p></div>
+      </div>
+      <dl class="ticket__info">
+        <div class="full"><dt>극장</dt><dd>${BRANDS[b.brand].name} ${esc(t.name)}</dd></div>
+        <div><dt>날짜</dt><dd>${dotDate(b.dateKey)} (${WEEK[fromKey(b.dateKey).getDay()]})</dd></div>
+        <div><dt>시간</dt><dd>${hm(b.start)} ~ ${hm(b.end)}</dd></div>
+        <div><dt>좌석</dt><dd>${b.seats.join(', ')}</dd></div>
+        <div><dt>인원</dt><dd>${peopleText(b.people)}</dd></div>
+      </dl>
+      <div class="ticket__cut"></div>
+      <div class="ticket__qr">${qrSVG(b.ticketNo)}<p>예매번호 <b>${b.ticketNo}</b></p><small>${st === 'cancel' ? '취소된 예매예요' : '입장할 때 이 화면을 보여 주세요 (예시 티켓)'}</small></div>
+    </div>`;
+  }
+
+  /* =====================================================================
+   * 8. 겹쳐 뜨는 화면 (layer) — 뒤로가기 버튼과 연결됩니다
+   * ===================================================================== */
+  const layers = [];
+  let useHistory = true;
+  const topLayer = () => layers[layers.length - 1];
+
+  function openLayer(type, data) {
+    const el = document.createElement('section');
+    el.className = 'layer';
+    el.setAttribute('role', 'dialog');
+    const L = { type, data, el };
+    layers.push(L);
+    $('#layers').appendChild(el);
+    renderLayer(L, true);
+    document.body.classList.add('locked');
+    if (useHistory) { try { history.pushState({ depth: layers.length }, ''); } catch (e) { useHistory = false; } }
+    return L;
+  }
+  function closeLayer(n = 1) {
+    n = Math.min(n, layers.length);
+    if (!n) return;
+    if (useHistory) history.go(-n); else popTo(layers.length - n);
+  }
+  function popTo(depth) {
+    closeSheet();
+    let popped = false;
+    while (layers.length > depth) {
+      const L = layers.pop();
+      popped = true;
+      L.el.classList.add('leaving');
+      setTimeout(() => L.el.remove(), 240);
+    }
+    document.body.classList.toggle('locked', layers.length > 0);
+    if (!popped) return;
+    if (layers.length) renderLayer(topLayer());
+    else if (mainDirty) { mainDirty = false; renderMain(); }
+  }
+  window.addEventListener('popstate', e => popTo((e.state && e.state.depth) || 0));
+
+  // 다시 그려도 가로 스크롤 위치(날짜 띠 · 좌석)는 유지합니다
+  function renderLayer(L, reset = false) {
+    const keep = {};
+    if (!reset) L.el.querySelectorAll('[data-keep]').forEach(e => { keep[e.dataset.keep] = [e.scrollLeft, e.scrollTop]; });
+    const top = reset ? 0 : L.el.scrollTop;
+    L.el.innerHTML = RENDER[L.type](L);
+    L.el.scrollTop = top;
+    L.el.querySelectorAll('[data-keep]').forEach(e => {
+      const v = keep[e.dataset.keep];
+      if (v) { e.scrollLeft = v[0]; e.scrollTop = v[1]; return; }
+      if (e.dataset.keep === 'seats') { e.scrollLeft = (e.scrollWidth - e.clientWidth) / 2; return; }
+      const on = e.querySelector('.on');
+      if (on) e.scrollLeft = on.offsetLeft - e.clientWidth / 2 + on.clientWidth / 2;
+    });
+  }
+
+  const RENDER = {
+    /* ---------- 영화 상세 ---------- */
+    movie(L) {
+      chart();   // 예매율 · 순위 최신화
+      const m = movieById(L.data.id);
+      const up = isUpcoming(m);
+      const sc = score(m);
+      const liked = state.likes.includes(m.id);
+      const reviews = state.reviews[m.id] || [];
+      const fmts = m.formats.filter(f => fmtLabel(f));
+      const info = [
+        ['개봉', `${dotDate(m.release)}${m.rerelease ? ' (재개봉)' : ''}`],
+        ['장르', m.genre], ['국가', m.nation], ['등급', AGE_INFO[m.age].label],
+        ['러닝타임', m.runtime ? `${m.runtime}분` : ''], ['감독', m.director], ['출연', m.cast],
+        ['스크린', m.screens ? `${m.screens.toLocaleString()}개 (${DATA_DATE})` : ''],
+      ].filter(([, v]) => v && v !== '-');
+      const guess = (m.guess || []).map(g => GUESS_LABEL[g]).filter(Boolean);
+      return `<div class="lwrap">
+        <header class="lhead lhead--float">
+          <button class="lhead__btn" data-act="close-layer" aria-label="뒤로">${ICON('back')}</button><h2>${esc(m.title)}</h2><span></span>
+        </header>
+        <div class="mhero" style="--c1:${m.poster.c1};--c2:${m.poster.c2}">
+          <div class="mhero__in">
+            <div class="mhero__poster">${poster(m)}</div>
+            <div>
+              ${ageBadge(m.age)}${m.rerelease ? '<span class="chip chip--dark">재개봉</span>' : ''}${m.exclusive ? `<span class="chip">${esc(m.exclusive)}</span>` : ''}${up ? `<span class="chip">${ddayText(m)}</span>` : ''}
+              <h1>${esc(m.title)}</h1>
+              <p class="eng">${esc(m.eng)}</p>
+              <p>${dotDate(m.release)} ${up ? '개봉예정' : '개봉'}${m.runtime ? ` · ${m.runtime}분` : ''}</p>
+            </div>
+          </div>
+        </div>
+        <div class="mstats">
+          <div><small>예매율</small><b>${m.rate ? m.rate.toFixed(1) + '%' : '-'}</b><i>${m.rank ? `${m.rank}위` : m.presale ? '11.14 기준' : ''}</i></div>
+          <div><small>${B().scoreName}</small><b>${sc ? sc.text : '-'}</b><i>${sc ? `관람평 ${sc.count}개` : '관람평 없음'}</i></div>
+          <div><small>${up ? '개봉까지' : '일일 관객'}</small><b>${up ? ddayText(m) : m.audience ? m.audience.toLocaleString() + '명' : '-'}</b><i>${up ? dotDate(m.release).slice(5) : `KOBIS ${DATA_DATE.slice(5)}`}</i></div>
+        </div>
+        <div class="lbody">
+          ${fmts.length ? `<div class="mfmts">${fmts.map(f => `<span class="fmt fmt-${f}">${fmtLabel(f)}</span>`).join('')}</div>` : ''}
+          <dl class="minfo">${info.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+          <section class="story"><h3>줄거리</h3><p>${esc(m.story)}</p>${m.story.length > 80 ? '<button data-act="story-more">더보기 ▾</button>' : ''}</section>
+          <section class="reviews">
+            <div class="sec__head"><h3>관람평 <span>${reviews.length}</span></h3><button class="btn-sm" data-act="review-write" data-id="${m.id}">관람평 쓰기</button></div>
+            ${reviews.length ? reviews.map(rv => `<div class="rv">
+                <div class="rv__top"><span class="stars-s">${'★'.repeat(rv.star)}${'☆'.repeat(5 - rv.star)}</span><span>나 · ${esc(rv.at)}</span><button data-act="review-del" data-id="${m.id}" data-rid="${rv.id}">삭제</button></div>
+                <p>${esc(rv.text)}</p></div>`).join('')
+              : '<p class="muted" style="font-size:14px;padding:10px 0 4px">아직 관람평이 없어요. 첫 관람평을 남겨 보세요!</p>'}
+          </section>
+          <p class="note">개봉일 · 일일 관객수 · 스크린 수는 KOBIS ${DATA_DATE} 기준이에요.${guess.length ? `<br>${guess.join(' · ')} 정보는 확인하지 못해 예시로 넣었어요.` : ''}<br>관람평은 이 브라우저에만 저장돼요.</p>
+        </div>
+        <div class="bottombar">
+          <button class="btn-like ${liked ? 'on' : ''}" data-act="like" data-id="${m.id}" aria-pressed="${liked}">${ICON_S('heart', 22)}<span>보고싶어</span></button>
+          <button class="btn-primary" data-act="book-movie" data-id="${m.id}" ${bookable(m) ? '' : 'disabled'}>${bookable(m) ? '예매하기' : `${dotDate(m.release).slice(5)} 개봉 · 예매 오픈 전`}</button>
+        </div>
+      </div>`;
+    },
+
+    /* ---------- 극장 상세 (극장별 상영시간표) ---------- */
+    theater(L) {
+      const t = theaterById(L.data.id);
+      const fav = isFav(t.id);
+      return `<div class="lwrap">
+        <header class="lhead">
+          <button class="lhead__btn" data-act="close-layer" aria-label="뒤로">${ICON('back')}</button>
+          <h2>${B().name} ${esc(t.name)}</h2>
+          <button class="lhead__btn favbtn ${fav ? 'on' : ''}" data-act="fav" data-id="${esc(t.id)}" aria-label="자주가는 극장">${STAR(22)}</button>
+        </header>
+        <div class="bksum">
+          <b>${B().name} ${esc(t.name)}</b>
+          <p style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px"><span class="fmt fmt-2D">2D</span>${hallBadges(t)}</p>
+        </div>
+        ${dateStrip(L.data.dateKey, 'th-date', null)}
+        <div class="lbody">${scheduleHTML(t, L.data.dateKey, bookableMovies())}</div>
+      </div>`;
+    },
+
+    /* ---------- 예매 (4단계) ---------- */
+    booking(L) {
+      const d = L.data;
+      const titles = { 1: '빠른예매', 2: '인원/좌석 선택', 3: '결제하기', 4: '예매 완료' };
+      const steps = d.step < 4 ? `<ol class="steps">${['영화 · 시간', '인원 · 좌석', '결제'].map((s, i) => `<li class="${i + 1 === d.step ? 'on' : i + 1 < d.step ? 'done' : ''}">${i + 1}. ${s}</li>`).join('')}</ol>` : '';
+      const body = [null, bkStep1, bkStep2, bkStep3, bkStep4][d.step](L);
+      return `<div class="lwrap">
+        <header class="lhead">
+          <button class="lhead__btn" data-act="bk-back" aria-label="뒤로">${ICON('back')}</button>
+          <h2>${titles[d.step]}</h2>
+          <button class="lhead__btn" data-act="close-layer" aria-label="닫기">${ICON('close')}</button>
+        </header>
+        ${steps}${body}
+      </div>`;
+    },
+
+    /* ---------- 모바일 티켓 ---------- */
+    ticket(L) {
+      const b = state.bookings.find(x => x.id === L.data.id);
+      return `<div class="lwrap ticket-bg">
+        <header class="lhead"><button class="lhead__btn" data-act="close-layer" aria-label="뒤로">${ICON('back')}</button><h2>모바일 티켓</h2><span></span></header>
+        <div class="lbody">${b ? ticketHTML(b) : '<div class="empty">예매 정보를 찾을 수 없어요.</div>'}</div>
+      </div>`;
+    },
+
+    /* ---------- 검색 ---------- */
+    search(L) {
+      return `<div class="lwrap">
+        <header class="lhead lhead--search">
+          <button class="lhead__btn" data-act="close-layer" aria-label="뒤로">${ICON('back')}</button>
+          <input id="search-input" type="search" placeholder="영화, 배우, 감독, 극장 검색" value="${esc(L.data.q)}" autocomplete="off" enterkeyhint="search" />
+        </header>
+        <div class="lbody" id="search-body">${searchResultsHTML(L.data.q)}</div>
+      </div>`;
+    },
+  };
+
+  /* ---------- 예매 1단계: 영화 · 극장 · 날짜 · 시간 ---------- */
+  function bkStep1(L) {
+    const d = L.data;
+    const m = d.movieId ? movieById(d.movieId) : null;
+    const t = theaterById(d.theaterId);
+    let times;
+    if (m && !bookable(m)) times = `<div class="bk-msg"><b>아직 예매가 열리지 않았어요</b>${dotDate(m.release)} 개봉 예정이에요.</div>`;
+    else times = scheduleHTML(t, d.dateKey, m ? [m] : bookableMovies());
+    return `<div class="lbody">
+      <button class="pick" data-act="bk-pick-movie">
+        ${m ? `<span class="pick__thumb">${thumb(m)}</span>` : `<span class="pick__icon">${ICON('film')}</span>`}
+        <span class="pick__main"><small>영화</small><b>${m ? `${ageBadge(m.age)}<span>${esc(m.title)}</span>` : '<span>전체 영화</span>'}</b></span>
+        <span class="pick__chg">변경${ICON_S('right', 16)}</span>
+      </button>
+      <button class="pick" data-act="bk-pick-theater">
+        <span class="pick__icon">${ICON('pin')}</span>
+        <span class="pick__main"><small>극장</small><b><span>${B().name} ${esc(t.name)}</span></b></span>
+        <span class="pick__chg">변경${ICON_S('right', 16)}</span>
+      </button>
+      ${dateStrip(d.dateKey, 'bk-date', m)}
+      ${times}
+    </div>`;
+  }
+
+  /* ---------- 예매 2단계: 인원 · 좌석 ---------- */
+  function seatSize(units) {
+    const w = Math.min(window.innerWidth, 430) - 32 - 21;
+    return Math.max(15, Math.min(30, Math.floor((w - 3 * units) / units)));
+  }
+  function bkStep2(L) {
+    const d = L.data;
+    const s = SHOWS.get(d.showId), m = movieById(s.movieId), t = theaterById(s.theaterId);
+    const total = peopleCount(d);
+    const lay = LAYOUTS[s.fmt];
+    const units = lay.cols + lay.aisles.length;
+    const size = seatSize(units);
+    const sold = soldSeats(s);
+    let seats = '';
+    for (let ri = 0; ri < lay.rows; ri++) {
+      const row = rowName(ri);
+      seats += `<span class="rowlabel">${row}</span>`;
+      for (let c = 1; c <= lay.cols; c++) {
+        const id = row + c;
+        const cls = [d.seats.includes(id) ? 'sel' : '', lay.wheel.includes(id) ? 'wheel' : '', size < 18 ? 'small' : '', s.fmt === 'PREMIUM' ? 'premium' : ''].join(' ');
+        seats += `<button class="seat ${cls}" data-act="bk-seat" data-s="${id}" ${sold.has(id) ? 'disabled' : ''} aria-label="${id}${sold.has(id) ? ' 예매완료' : ''}">${lay.wheel.includes(id) ? '♿' : c}</button>`;
+        if (lay.aisles.includes(c)) seats += '<span class="aisle"></span>';
+      }
+    }
+    const hint = total === 0 ? '관람 인원을 먼저 선택해 주세요 (최대 8명)'
+      : d.seats.length < total ? `좌석 ${total - d.seats.length}개를 더 선택해 주세요` : '좌석 선택이 끝났어요';
+    return `<div class="lbody">
+        <div class="bksum">${ageBadge(m.age)} <b>${esc(m.title)}</b>
+          <p>${B().name} ${esc(t.name)} · ${esc(s.hall)} <span class="fmt fmt-${s.fmt}">${fmtLabel(s.fmt)}</span></p>
+          <p>${prettyDate(s.dateKey)} ${hm(s.start)} ~ ${hm(s.end)}</p></div>
+        <div class="people">${PEOPLE.map(p => `<div class="pcount"><span>${p.label}</span><div class="stepper">
+            <button data-act="bk-person" data-k="${p.k}" data-d="-1" ${d.people[p.k] === 0 ? 'disabled' : ''} aria-label="${p.label} 빼기">−</button>
+            <b>${d.people[p.k]}</b>
+            <button data-act="bk-person" data-k="${p.k}" data-d="1" ${total >= 8 ? 'disabled' : ''} aria-label="${p.label} 더하기">+</button>
+          </div></div>`).join('')}</div>
+        <p class="hint">${hint}</p>
+        <div class="seatmap" data-keep="seats" style="--seat:${size}px">
+          <div class="screen">SCREEN</div>
+          <div class="seatgrid" style="grid-template-columns:18px repeat(${units}, var(--seat))">${seats}</div>
+        </div>
+        <ul class="legend"><li><i class="l-sel"></i>선택</li><li><i class="l-sold"></i>예매완료</li><li><i></i>선택가능</li>${lay.wheel.length ? '<li><i class="l-wheel"></i>휠체어석</li>' : ''}</ul>
+      </div>
+      <div class="bottombar">
+        <div class="bb-price"><small>${d.seats.length ? sortSeats(d.seats).join(', ') : '선택한 좌석 없음'}</small><b>${won(calcTotal(d, s))}</b></div>
+        <button class="btn-primary" data-act="bk-next" ${total > 0 && d.seats.length === total ? '' : 'disabled'}>다음</button>
+      </div>`;
+  }
+
+  /* ---------- 예매 3단계: 결제 ---------- */
+  function bkStep3(L) {
+    const d = L.data;
+    const s = SHOWS.get(d.showId), m = movieById(s.movieId), t = theaterById(s.theaterId);
+    const total = calcTotal(d, s);
+    const myPoint = state.points[state.brand];
+    const use = d.usePoint ? Math.min(myPoint, total) : 0;
+    const final = total - use;
+    return `<div class="lbody">
+        <div class="box">
+          <div class="paysum">
+            <span class="thumb">${poster(m)}</span>
+            <div>${ageBadge(m.age)}<b>${esc(m.title)}</b>
+              <p>${B().name} ${esc(t.name)} · ${esc(s.hall)} (${fmtLabel(s.fmt)})</p>
+              <p>${prettyDate(s.dateKey)} ${hm(s.start)} ~ ${hm(s.end)}</p>
+              <p>${sortSeats(d.seats).join(', ')} · ${peopleText(d.people)}</p></div>
+          </div>
+        </div>
+        <div class="box">
+          <h3>포인트 <small>보유 ${myPoint.toLocaleString()}P</small></h3>
+          <button class="toggle-row" data-act="bk-point" aria-pressed="${d.usePoint}"><span>포인트 모두 사용</span><span class="switch ${d.usePoint ? 'on' : ''}"></span></button>
+        </div>
+        <div class="box">
+          <h3>결제수단 <small>선택만 할 수 있어요</small></h3>
+          <div class="paygrid">${PAY_METHODS.map(([v, l]) => `<button class="${d.pay === v ? 'on' : ''}" data-act="bk-pay" data-v="${v}">${l}</button>`).join('')}</div>
+        </div>
+        <div class="box">
+          <h3>결제 금액</h3>
+          <ul class="lines">
+            ${PEOPLE.filter(p => d.people[p.k]).map(p => `<li><span>${p.label} ${won(unitPrice(p.k, s))} × ${d.people[p.k]}</span><b>${won(unitPrice(p.k, s) * d.people[p.k])}</b></li>`).join('')}
+            ${use ? `<li class="minus"><span>포인트 사용</span><b>-${won(use)}</b></li>` : ''}
+            <li class="total"><span>최종 결제금액</span><b>${won(final)}</b></li>
+          </ul>
+        </div>
+        <button class="agree" data-act="bk-agree" aria-pressed="${d.agree}">
+          <span class="check ${d.agree ? 'on' : ''}">${ICON_S('check', 14)}</span>
+          <span>예매 및 취소 규정을 확인했어요. (상영 20분 전까지 취소 가능 · 학습용 화면이라 실제 결제는 되지 않아요)</span>
+        </button>
+      </div>
+      <div class="bottombar"><button class="btn-primary" data-act="bk-submit" ${d.agree ? '' : 'disabled'}>${won(final)} 결제하기</button></div>`;
+  }
+
+  /* ---------- 예매 4단계: 완료 ---------- */
+  function bkStep4(L) {
+    const b = state.bookings.find(x => x.id === L.data.bookingId);
+    return `<div class="lbody ticket-bg">
+        <div class="done"><div class="done__check">${ICON_S('check', 32)}</div><h3>예매가 완료되었어요!</h3><p>${won(b.paid)} 결제 · ${b.earned.toLocaleString()}P 적립 (예시)</p></div>
+        ${ticketHTML(b)}
+      </div>
+      <div class="bottombar"><button class="btn-line" style="flex:1" data-act="go-my">예매내역</button><button class="btn-primary" data-act="go-home">홈으로</button></div>`;
+  }
+
+  /* ---------- 검색 결과 ---------- */
+  function searchResultsHTML(q) {
+    q = (q || '').trim();
+    const { now } = chart();
+    if (!q) {
+      return `${state.recent.length ? `<div class="sgroup"><h4>최근 검색어<button data-act="search-clear">모두 지우기</button></h4>
+          <div class="schips">${state.recent.map(r => `<button data-act="search-fill" data-q="${esc(r)}">${esc(r)}</button>`).join('')}</div></div>` : ''}
+        <div class="sgroup"><h4>지금 많이 보는 영화</h4>
+          ${now.slice(0, 5).map(m => `<button class="srow" data-act="movie" data-id="${m.id}"><span class="srank">${m.rank}</span>${thumb(m)}<span class="srow__t"><b>${esc(m.title)}</b><small>예매율 ${m.rate.toFixed(1)}%</small></span></button>`).join('')}
+        </div>`;
+    }
+    const low = q.toLowerCase();
+    const ms = MOVIES.filter(m => m.brands.includes(state.brand) && [m.title, m.eng, m.cast, m.director, m.genre].join(' ').toLowerCase().includes(low));
+    const ts = THEATERS[state.brand].filter(t => t.name.toLowerCase().includes(low) || t.region.includes(q));
+    if (!ms.length && !ts.length) return `<div class="empty">‘${esc(q)}’ 검색 결과가 없어요.</div>`;
+    return `${ms.length ? `<div class="sgroup"><h4>영화 ${ms.length}</h4>${ms.map(m => `<button class="srow" data-act="movie" data-id="${m.id}" data-from-search="1">${thumb(m)}<span class="srow__t"><b>${ageBadge(m.age)} ${esc(m.title)}</b><small>${esc(m.genre)} · ${dotDate(m.release)} ${isUpcoming(m) ? '개봉예정' : '개봉'}${m.cast ? ` · ${esc(m.cast.split(',')[0])}` : ''}</small></span></button>`).join('')}</div>` : ''}
+      ${ts.length ? `<div class="sgroup"><h4>극장 ${ts.length}</h4>${ts.map(t => `<button class="srow" data-act="theater" data-id="${esc(t.id)}" data-from-search="1"><span class="pick__icon">${ICON('pin')}</span><span class="srow__t"><b>${B().name} ${esc(t.name)}</b><small>${t.region}</small></span></button>`).join('')}</div>` : ''}`;
+  }
+  function rememberSearch() {
+    const L = topLayer();
+    if (!L || L.type !== 'search') return;
+    const q = (L.data.q || '').trim();
+    if (!q) return;
+    state.recent = [q, ...state.recent.filter(x => x !== q)].slice(0, 8);
+    save();
+  }
+
+  /* =====================================================================
+   * 9. 아래에서 올라오는 창 (sheet) · 알림 (toast) · 시작 화면
+   * ===================================================================== */
+  let sheetOk = null;
+  let sheetRegion = null;   // 극장 고르기 창에서 보고 있는 지역
+  let reviewStar = 5;
+  function openSheet(html) {
+    closeSheet();
+    const wrap = document.createElement('div');
+    wrap.id = 'sheet-wrap';
+    wrap.innerHTML = `<div class="sheet-bg" data-act="sheet-close"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+    document.body.appendChild(wrap);
+  }
+  function closeSheet() { const w = $('#sheet-wrap'); if (w) w.remove(); sheetOk = null; }
+  function confirmSheet(title, msg, okText, fn) {
+    openSheet(`<div class="dialog"><h3>${title}</h3><p>${msg}</p></div>
+      <div class="sheet__btns"><button class="btn-line" data-act="sheet-close">닫기</button><button class="btn-primary" data-act="sheet-ok">${okText}</button></div>`);
+    sheetOk = fn;
+  }
+  function withAgeCheck(m, go) {
+    if (m.age === 'ALL') return go();
+    const info = AGE_INFO[m.age];
+    openSheet(`<div class="dialog">${ageBadge(m.age, 'age--lg')}<h3>${info.label} 영화입니다</h3>
+        <p>${info.msg}<br>연령 확인이 필요하면 신분증을 보여 주셔야 해요.</p></div>
+      <div class="sheet__btns"><button class="btn-line" data-act="sheet-close">취소</button><button class="btn-primary" data-act="sheet-ok">확인</button></div>`);
+    sheetOk = go;
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2300);
+  }
+
+  function showSplash(after, ms = 800) {
+    const sp = $('#splash');
+    sp.innerHTML = `<div class="splash__logo">${wordmark()}</div><p>MOVIE TICKETING</p>`;
+    sp.hidden = false;
+    sp.classList.remove('out');
+    setTimeout(() => {
+      if (after) after();
+      sp.classList.add('out');
+      setTimeout(() => { sp.hidden = true; }, 420);
+    }, ms);
+  }
+
+  function applyBrand() {
+    document.documentElement.dataset.brand = state.brand;
+    $('meta[name="theme-color"]').setAttribute('content', B().color);
+    document.title = `${B().name} 영화 예매 (학습용)`;
+  }
+
+  /* ---------- 고르기 창들 ---------- */
+  function brandSheetHTML() {
+    return `<h3 class="sheet__title">영화관 브랜드</h3>
+      <div class="brandpick">
+        ${['cgv', 'megabox'].map(b => `<button class="${state.brand === b ? 'on' : ''}" data-act="set-brand" data-brand="${b}">
+          <span class="b-${b}">${wordmark(b).replace('class="wm', `style="color:${BRANDS[b].color}" class="wm`)}</span>${BRANDS[b].name} 화면으로 보기</button>`).join('')}
+      </div>`;
+  }
+  function moviePickerHTML(current) {
+    const list = bookableMovies();
+    return `<h3 class="sheet__title">영화 선택</h3>
+      <div class="mlist">
+        <button class="${!current ? 'on' : ''}" data-act="bk-set-movie" data-id=""><span class="pick__icon">${ICON('film')}</span><b>전체 영화</b><span class="mlist__r">극장의 모든 영화</span></button>
+        ${list.map(m => `<button class="${current === m.id ? 'on' : ''}" data-act="bk-set-movie" data-id="${m.id}">${thumb(m)}<b>${ageBadge(m.age)}<span class="ttl">${esc(m.title)}</span></b><span class="mlist__r">${isUpcoming(m) ? ddayText(m) : `${m.rate.toFixed(1)}%`}</span></button>`).join('')}
+      </div>`;
+  }
+  function theaterPickerHTML(currentId) {
+    const regs = ['자주가는 극장', ...REGIONS[state.brand]];
+    const r = sheetRegion || regs[1];
+    const list = r === '자주가는 극장' ? state.fav[state.brand].map(theaterById).filter(Boolean) : THEATERS[state.brand].filter(t => t.region === r);
+    return `<h3 class="sheet__title">극장 선택</h3>
+      <div class="tcols">
+        <div class="tcols__regions">${regs.map(x => `<button class="${x === r ? 'on' : ''}" data-act="sheet-region" data-r="${x}">${x === '자주가는 극장' ? '★ 자주가는' : x}</button>`).join('')}</div>
+        <ul class="tcols__list">${list.length ? list.map(t => `<li><button class="trow ${t.id === currentId ? 'on' : ''}" data-act="bk-set-theater" data-id="${esc(t.id)}"><span class="trow__name">${esc(t.name)}</span><span class="trow__halls">${hallBadges(t)}</span></button></li>`).join('')
+          : '<li class="muted" style="padding:20px 16px;font-size:13px">극장 탭에서 ★을 눌러 등록해 보세요.</li>'}</ul>
+      </div>`;
+  }
+  function specialSheetHTML(fmt) {
+    const info = B().special.find(s => s.fmt === fmt);
+    const ms = bookableMovies().filter(m => m.formats.includes(fmt));
+    const ts = THEATERS[state.brand].filter(t => t.halls.includes(fmt));
+    return `<h3 class="sheet__title">${fmtLabel(fmt)} <span class="muted" style="font-size:13px;font-weight:500">${info ? info.desc : ''}</span></h3>
+      <div class="mlist">${ms.length ? ms.map(m => `<button data-act="book-movie" data-id="${m.id}">${thumb(m)}<b>${ageBadge(m.age)}<span class="ttl">${esc(m.title)}</span></b><span class="mlist__r">예매 ›</span></button>`).join('') : '<p class="muted" style="padding:10px 20px">상영 중인 영화가 없어요.</p>'}</div>
+      <p class="src" style="padding:12px 20px 0">상영 극장 (예시): ${ts.map(t => esc(t.name)).join(', ')}</p>`;
+  }
+
+  /* =====================================================================
+   * 10. 예매 시작 · 결제
+   * ===================================================================== */
+  function openBooking({ movieId = null, theaterId = null, dateKey = null, showId = null } = {}) {
+    const m = movieId ? movieById(movieId) : null;
+    let k = dateKey || todayKey();
+    if (m && m.release > k) k = m.release;
+    const favFirst = state.fav[state.brand][0];
+    openLayer('booking', {
+      step: showId ? 2 : 1,
+      movieId, dateKey: k, showId,
+      theaterId: theaterId || (theaterById(favFirst) ? favFirst : B().defaultTheater),
+      people: { adult: 0, teen: 0, senior: 0, special: 0 },
+      seats: [], pay: 'card', usePoint: false, agree: false, bookingId: null,
+    });
+  }
+
+  function submitPayment(L) {
+    const d = L.data;
+    const s = SHOWS.get(d.showId);
+    const cover = document.createElement('div');
+    cover.className = 'paying';
+    cover.innerHTML = '<div class="spinner"></div>결제 중이에요...';
+    L.el.appendChild(cover);
+    setTimeout(() => {
+      cover.remove();
+      const sold = soldSeats(s);
+      if (d.seats.some(x => sold.has(x))) { toast('이미 예매된 좌석이 있어요. 다시 골라 주세요.'); d.seats = []; d.step = 2; renderLayer(L, true); return; }
+      const total = calcTotal(d, s);
+      const use = d.usePoint ? Math.min(state.points[state.brand], total) : 0;
+      const paid = total - use;
+      const earned = Math.floor((paid * 0.05) / 10) * 10;
+      const digits = n => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
+      const b = {
+        id: 'b' + Date.now(), brand: state.brand, movieId: s.movieId, theaterId: s.theaterId, showId: s.id,
+        dateKey: s.dateKey, start: s.start, end: s.end, fmt: s.fmt, hall: s.hall,
+        seats: sortSeats(d.seats), people: { ...d.people }, total, pointUsed: use, paid, earned,
+        pay: d.pay, ticketNo: `${digits(4)}-${digits(4)}-${digits(3)}`, status: 'done', createdAt: Date.now(),
+      };
+      state.bookings.unshift(b);
+      state.points[state.brand] += earned - use;
+      save();
+      mainDirty = true;
+      d.bookingId = b.id;
+      d.step = 4;
+      renderLayer(L, true);
+    }, 1300);
+  }
+
+  /* =====================================================================
+   * 11. 본문 그리기 · 메인 배너 자동 넘김
+   * ===================================================================== */
+  let heroTimer = null;
+  function renderMain() {
+    clearInterval(heroTimer);
+    const bar = $('#topbar');
+    bar.innerHTML = topbarHTML();
+    bar.classList.toggle('topbar--home', state.tab === 'home');
+    $('#view').innerHTML = { home: homeHTML, movies: moviesHTML, theaters: theatersHTML, my: myHTML }[state.tab]();
+    document.querySelectorAll('.tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
+    if (state.tab === 'home') mountHero();
+  }
+
+  function mountHero() {
+    const track = $('#hero-track');
+    if (!track) return;
+    const dots = [...document.querySelectorAll('.hero__dots button')];
+    let idx = 0, pausedUntil = 0;
+    track.addEventListener('scroll', () => {
+      idx = Math.round(track.scrollLeft / track.clientWidth);
+      dots.forEach((d, i) => d.classList.toggle('on', i === idx));
+    }, { passive: true });
+    track.addEventListener('pointerdown', () => { pausedUntil = Date.now() + 6000; });
+    heroTimer = setInterval(() => {
+      if (Date.now() < pausedUntil || layers.length || document.hidden || !dots.length) return;
+      track.scrollTo({ left: ((idx + 1) % dots.length) * track.clientWidth, behavior: 'smooth' });
+    }, 4000);
+  }
+
+  function rerenderHere() {
+    if (layers.length) { mainDirty = true; renderLayer(topLayer()); }
+    else renderMain();
+  }
+
+  /* =====================================================================
+   * 12. 버튼 동작 모음 (data-act 이름 → 할 일)
+   * ===================================================================== */
+  const ACT = {
+    tab(el) {
+      state.tab = el.dataset.tab;
+      renderMain();
+      window.scrollTo(0, 0);
+    },
+    book() { openBooking(); },
+    'brand-sheet'() { openSheet(brandSheetHTML()); },
+    'set-brand'(el) {
+      const b = el.dataset.brand;
+      closeSheet();
+      if (b === state.brand || !BRANDS[b]) return;
+      state.brand = b;
+      state.region = 0;
+      save();
+      document.documentElement.dataset.brand = b;   // 시작 화면 색을 먼저 바꿉니다
+      showSplash(() => { applyBrand(); state.tab = 'home'; renderMain(); window.scrollTo(0, 0); }, 700);
+    },
+    search() {
+      openLayer('search', { q: '' });
+      setTimeout(() => { const i = $('#search-input'); if (i) i.focus(); }, 320);
+    },
+    movie(el) {
+      if (el.dataset.fromSearch) rememberSearch();
+      closeSheet();
+      openLayer('movie', { id: el.dataset.id });
+    },
+    'book-movie'(el) {
+      const m = movieById(el.dataset.id);
+      closeSheet();
+      if (!m) return;
+      if (!bookable(m)) return toast(`${dotDate(m.release)} 개봉 예정이에요. 아직 예매가 열리지 않았어요.`);
+      const L = topLayer();
+      if (L && L.type === 'booking') {   // 이미 예매 화면이면 영화만 바꿉니다
+        L.data.movieId = m.id;
+        if (L.data.dateKey < m.release) L.data.dateKey = m.release;
+        return renderLayer(L);
+      }
+      openBooking({ movieId: m.id });
+    },
+    'chart-tab'(el) {
+      state.chartTab = el.dataset.v;
+      if (state.tab === 'home') $('#sec-chart').outerHTML = chartSectionHTML();
+      else renderMain();
+    },
+    sort(el) { state.sort = el.dataset.v; renderMain(); },
+    region(el) { state.region = Number(el.dataset.i); renderMain(); },
+    theater(el) {
+      if (el.dataset.fromSearch) rememberSearch();
+      openLayer('theater', { id: el.dataset.id, dateKey: todayKey() });
+    },
+    fav(el) {
+      const id = el.dataset.id;
+      const arr = state.fav[state.brand];
+      const on = arr.includes(id);
+      state.fav[state.brand] = on ? arr.filter(x => x !== id) : [id, ...arr];
+      save();
+      toast(on ? '자주가는 극장에서 뺐어요' : '자주가는 극장으로 등록했어요');
+      rerenderHere();
+    },
+    'hero-go'(el) {
+      const track = $('#hero-track');
+      track.scrollTo({ left: Number(el.dataset.i) * track.clientWidth, behavior: 'smooth' });
+    },
+    quick(el) {
+      const v = el.dataset.v;
+      if (v === 'movies' || v === 'theaters') { state.tab = v; renderMain(); window.scrollTo(0, 0); }
+      else if (v === 'special' || v === 'event') {
+        const sec = $(`#sec-${v}`);
+        window.scrollTo({ top: sec.getBoundingClientRect().top + window.scrollY - 60, behavior: 'smooth' });
+      } else toast('스토어는 학습용 화면에서 준비 중이에요');
+    },
+    special(el) { openSheet(specialSheetHTML(el.dataset.fmt)); },
+    event() { toast('학습용 예시 이벤트예요. 실제 혜택은 각 영화관 앱에서 확인해 주세요.'); },
+    'close-layer'() { closeLayer(); },
+    'sheet-close'() { closeSheet(); },
+    'sheet-ok'() { const fn = sheetOk; closeSheet(); if (fn) fn(); },
+    'story-more'(el) {
+      const box = el.closest('.story');
+      box.classList.toggle('open');
+      el.textContent = box.classList.contains('open') ? '접기 ▴' : '더보기 ▾';
+    },
+
+    // ----- 극장 상세 -----
+    'th-date'(el) { const L = topLayer(); L.data.dateKey = el.dataset.k; renderLayer(L); },
+
+    // ----- 시간 고르기 (극장 상세 · 예매 1단계 공통) -----
+    'pick-show'(el) {
+      const s = SHOWS.get(el.dataset.show);
+      if (!s) return;
+      withAgeCheck(movieById(s.movieId), () => {
+        const L = topLayer();
+        if (L && L.type === 'booking') {
+          Object.assign(L.data, { showId: s.id, movieId: s.movieId, theaterId: s.theaterId, dateKey: s.dateKey, seats: [], step: 2 });
+          renderLayer(L, true);
+        } else {
+          openBooking({ movieId: s.movieId, theaterId: s.theaterId, dateKey: s.dateKey, showId: s.id });
+        }
+      });
+    },
+
+    // ----- 예매 -----
+    'bk-back'() {
+      const L = topLayer(), d = L.data;
+      if (d.step === 1 || d.step === 4) return closeLayer();
+      if (d.step === 2) d.seats = [];
+      d.step -= 1;
+      renderLayer(L, true);
+    },
+    'bk-pick-movie'() { openSheet(moviePickerHTML(topLayer().data.movieId)); },
+    'bk-set-movie'(el) {
+      const L = topLayer();
+      const id = el.dataset.id || null;
+      L.data.movieId = id;
+      if (id && L.data.dateKey < movieById(id).release) L.data.dateKey = movieById(id).release;
+      closeSheet();
+      renderLayer(L);
+    },
+    'bk-pick-theater'() {
+      const t = theaterById(topLayer().data.theaterId);
+      sheetRegion = t.region;
+      openSheet(theaterPickerHTML(t.id));
+    },
+    'sheet-region'(el) {
+      sheetRegion = el.dataset.r;
+      $('.sheet').innerHTML = theaterPickerHTML(topLayer().data.theaterId);
+    },
+    'bk-set-theater'(el) {
+      const L = topLayer();
+      L.data.theaterId = el.dataset.id;
+      closeSheet();
+      renderLayer(L);
+    },
+    'bk-date'(el) { const L = topLayer(); L.data.dateKey = el.dataset.k; renderLayer(L); },
+    'bk-person'(el) {
+      const L = topLayer(), d = L.data;
+      const k = el.dataset.k, delta = Number(el.dataset.d);
+      if (delta > 0 && peopleCount(d) >= 8) return toast('한 번에 최대 8명까지 예매할 수 있어요');
+      d.people[k] = Math.max(0, d.people[k] + delta);
+      const total = peopleCount(d);
+      if (d.seats.length > total) d.seats = d.seats.slice(0, total);
+      renderLayer(L);
+    },
+    'bk-seat'(el) {
+      const L = topLayer(), d = L.data;
+      const id = el.dataset.s;
+      const total = peopleCount(d);
+      if (d.seats.includes(id)) d.seats = d.seats.filter(x => x !== id);
+      else {
+        if (!total) return toast('관람 인원을 먼저 선택해 주세요');
+        if (d.seats.length >= total) return toast('인원 수만큼 좌석을 골랐어요. 바꾸려면 고른 좌석을 다시 눌러 해제해 주세요.');
+        d.seats.push(id);
+      }
+      renderLayer(L);
+    },
+    'bk-next'() {
+      const L = topLayer(), d = L.data;
+      if (!peopleCount(d) || d.seats.length !== peopleCount(d)) return;
+      d.step = 3;
+      renderLayer(L, true);
+    },
+    'bk-point'() {
+      const L = topLayer();
+      if (!state.points[state.brand]) return toast('사용할 수 있는 포인트가 없어요');
+      L.data.usePoint = !L.data.usePoint;
+      renderLayer(L);
+    },
+    'bk-pay'(el) { const L = topLayer(); L.data.pay = el.dataset.v; renderLayer(L); },
+    'bk-agree'() { const L = topLayer(); L.data.agree = !L.data.agree; renderLayer(L); },
+    'bk-submit'() { submitPayment(topLayer()); },
+    'go-home'() { state.tab = 'home'; mainDirty = true; closeLayer(layers.length); window.scrollTo(0, 0); },
+    'go-my'() { state.tab = 'my'; mainDirty = true; closeLayer(layers.length); window.scrollTo(0, 0); },
+
+    // ----- MY -----
+    ticket(el) { openLayer('ticket', { id: el.dataset.id }); },
+    cancel(el) {
+      const b = state.bookings.find(x => x.id === el.dataset.id);
+      if (!b) return;
+      const startAt = fromKey(b.dateKey).getTime() + b.start * 60000;
+      if (Date.now() > startAt - 20 * 60000) return toast('상영 시작 20분 전까지만 취소할 수 있어요');
+      const m = movieById(b.movieId);
+      confirmSheet('예매를 취소할까요?', `${esc(m.title)}<br>${prettyDate(b.dateKey)} ${hm(b.start)} · ${b.seats.join(', ')}<br>결제 금액 ${won(b.paid)}이 환불돼요 (예시).`, '예매 취소', () => {
+        b.status = 'cancel';
+        state.points[b.brand] = Math.max(0, state.points[b.brand] + b.pointUsed - b.earned);
+        save();
+        toast('예매가 취소되었어요');
+        rerenderHere();
+      });
+    },
+    reset() {
+      confirmSheet('저장된 데이터를 지울까요?', '예매 내역 · 관람평 · 자주가는 극장 · 포인트가 모두 처음 상태로 돌아가요.', '모두 지우기', () => {
+        try { localStorage.removeItem(STORE_KEY); } catch (e) { /* 무시 */ }
+        location.reload();
+      });
+    },
+
+    // ----- 관람평 · 보고싶어 -----
+    like(el) {
+      const id = el.dataset.id;
+      const on = state.likes.includes(id);
+      state.likes = on ? state.likes.filter(x => x !== id) : [id, ...state.likes];
+      save();
+      toast(on ? '보고싶어를 취소했어요' : '보고싶어 목록에 담았어요 (MY에서 볼 수 있어요)');
+      rerenderHere();
+    },
+    'review-write'(el) {
+      const m = movieById(el.dataset.id);
+      reviewStar = 5;
+      openSheet(`<h3 class="sheet__title" style="text-align:center">${esc(m.title)}</h3>
+        <p class="muted" style="text-align:center;font-size:14px">영화는 어떠셨나요?</p>
+        <div class="stars">${[1, 2, 3, 4, 5].map(i => `<button class="on" data-act="star" data-v="${i}" aria-label="별 ${i}개">${STAR(38)}</button>`).join('')}</div>
+        <textarea id="review-text" maxlength="100" placeholder="관람평을 남겨 주세요 (최대 100자)"></textarea>
+        <div class="sheet__btns"><button class="btn-line" data-act="sheet-close">취소</button><button class="btn-primary" data-act="review-submit" data-id="${m.id}">등록</button></div>`);
+    },
+    star(el) {
+      reviewStar = Number(el.dataset.v);
+      document.querySelectorAll('.stars button').forEach((b, i) => b.classList.toggle('on', i < reviewStar));
+    },
+    'review-submit'(el) {
+      const text = $('#review-text').value.trim();
+      if (!text) return toast('관람평 내용을 적어 주세요');
+      const id = el.dataset.id;
+      const d = new Date();
+      (state.reviews[id] = state.reviews[id] || []).unshift({ id: 'r' + Date.now(), star: reviewStar, text, at: `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}` });
+      save();
+      closeSheet();
+      toast('관람평이 등록되었어요');
+      rerenderHere();
+    },
+    'review-del'(el) {
+      const id = el.dataset.id;
+      state.reviews[id] = (state.reviews[id] || []).filter(r => r.id !== el.dataset.rid);
+      save();
+      rerenderHere();
+    },
+
+    // ----- 검색 -----
+    'search-fill'(el) {
+      const i = $('#search-input');
+      i.value = el.dataset.q;
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    'search-clear'() {
+      state.recent = [];
+      save();
+      $('#search-body').innerHTML = searchResultsHTML('');
+    },
+  };
+
+  // 화면 전체에서 버튼 누름을 한곳에서 처리합니다
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.disabled) return;
+    const fn = ACT[el.dataset.act];
+    if (fn) { e.preventDefault(); fn(el, e); }
+  });
+  // 검색창에 글자를 칠 때마다 결과를 바꿉니다
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'search-input') return;
+    const L = topLayer();
+    if (L) L.data.q = e.target.value;
+    $('#search-body').innerHTML = searchResultsHTML(e.target.value);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'search-input') { rememberSearch(); e.target.blur(); }
+    if (e.key === 'Escape') { if ($('#sheet-wrap')) closeSheet(); else if (layers.length) closeLayer(); }
+  });
+
+  /* =====================================================================
+   * 13. 시작
+   * ===================================================================== */
+  document.querySelectorAll('[data-ico]').forEach(el => { el.innerHTML = ICON(el.dataset.ico); });
+  applyBrand();
+  try { history.replaceState({ depth: 0 }, ''); } catch (e) { useHistory = false; }
+  renderMain();
+  showSplash(null, 900);
+  </script>
+</body>
+</html>

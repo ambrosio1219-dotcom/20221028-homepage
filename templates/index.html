@@ -197,6 +197,39 @@
     </div>
 </section>
 
+<!-- 라운지: 수업 과제로 만든 작은 앱 네 개 (카드는 전시실 카드와 같은 모양) -->
+<section class="lounge-strip">
+    <div class="inner">
+        <div class="reveal">
+            <p class="eyebrow">Lounge</p>
+            <h2>라운지</h2>
+            <p class="lounge-lead">전시 보러 오는 길에 날씨와 버스를 확인하고, 다 본 뒤에는 영화 예매와 타자 게임으로 쉬어 가세요.
+                모두 수업 과제로 직접 만든 앱입니다.</p>
+        </div>
+
+        <div class="grid four">
+            {% for a in lounge %}
+            <div class="reveal" style="--d: {{ loop.index0 }}">
+                <a class="card" href="{{ url_for('lounge_app', slug=a.slug) }}">
+                    <div class="thumb">
+                        <img src="{{ a.image }}" alt="{{ a.name }} 앱 화면" loading="lazy">
+                        <span class="no">No. {{ '%02d'|format(loop.index) }}</span>
+                        <span class="view">Open</span>
+                    </div>
+                    <div class="info">
+                        <h4>{{ a.name }}</h4>
+                        <p class="tagline">{{ a.tagline }}</p>
+                        <p class="app-meta">{{ a.made }} · {{ a.kind }}</p>
+                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+
+        <a class="listen-more" href="{{ url_for('lounge') }}">라운지로 가기 →</a>
+    </div>
+</section>
+
 <!-- 최근 방명록 세 개 -->
 <section class="guestbook">
     <div class="inner">

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}라운지 · GUITAR GALLERY{% endblock %}
+
+{% block content %}
+<section class="page-head">
+    <div class="inner">
+        <p class="eyebrow">Lounge</p>
+        <h1>라운지</h1>
+        <p class="lead">전시를 보러 오기 전과 후에 쓰기 좋은 작은 앱 네 가지를 모았습니다.
+            모두 수업 과제로 직접 만든 것이고, 휴대폰 화면 크기 그대로 액자에 담아 걸었습니다.</p>
+    </div>
+</section>
+
+<!-- 앱 카드: 전시실 카드와 같은 모양 (사진 자리에 앱 화면) -->
+<section class="gallery lounge">
+    <div class="inner">
+        <div class="grid four">
+            {% for a in apps %}
+            <div class="reveal" style="--d: {{ loop.index0 }}">
+                <a class="card" href="{{ url_for('lounge_app', slug=a.slug) }}">
+                    <div class="thumb">
+                        <img src="{{ a.image }}" alt="{{ a.name }} 앱 화면" loading="lazy">
+                        <span class="no">No. {{ '%02d'|format(loop.index) }}</span>
+                        <span class="view">Open</span>
+                    </div>
+                    <div class="info">
+                        <h4>{{ a.name }}</h4>
+                        <p class="tagline">{{ a.tagline }}</p>
+                        <p class="app-meta">{{ a.made }} · {{ a.kind }}</p>
+                    </div>
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}

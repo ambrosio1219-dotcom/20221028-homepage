@@ -3184,3 +3184,149 @@ input:-webkit-autofill {
         translate: none;
     }
 }
+
+/* =====================================================================
+   라운지: 수업 과제로 만든 작은 앱 네 개
+   카드는 전시실 카드를, 상세 화면은 기타 상세를 그대로 쓰고
+   사진 자리에 휴대폰 액자(iframe)를 건다
+   ===================================================================== */
+.grid.four {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+/* 메인 화면의 라운지 구역 */
+.lounge-strip {
+    padding: 120px 0 0;
+}
+
+.lounge-strip h2 {
+    margin: 10px 0 14px;
+    font-size: 44px;
+}
+
+.lounge-lead {
+    max-width: 600px;
+    margin: 0 auto;
+    color: var(--muted);
+    word-break: keep-all;
+}
+
+.lounge-strip .grid {
+    margin-top: 48px;
+}
+
+/* 카드 아래 작은 글씨: 몇 주차 과제인지 */
+.app-meta {
+    margin-top: 6px;
+    color: var(--dim);
+    font-size: 13px;
+    letter-spacing: 0.04em;
+}
+
+/* 휴대폰 액자 */
+.app-stage {
+    padding: 40px 24px 30px;
+}
+
+.phone-frame {
+    width: 100%;
+    max-width: 390px;
+    height: 760px;
+    margin: 0 auto;
+    padding: 11px;
+    background: #0e0e0d;
+    border-radius: 48px;
+    box-shadow:
+        0 0 0 1px var(--line-mid),
+        inset 0 0 0 2px #2a2927,
+        0 40px 70px -30px var(--shadow);
+}
+
+.phone-frame iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 37px;
+    background: var(--bg);
+}
+
+.app-open {
+    display: inline-block;
+    margin-top: 22px;
+    font-size: 15px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--line-mid);
+    transition: opacity 0.3s;
+}
+
+.app-open:hover {
+    opacity: 0.6;
+}
+
+/* 이렇게 써 보세요: 기타 상세의 소리 상자와 같은 모양 */
+.app-howto {
+    margin-top: 32px;
+    padding: 20px 24px;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--point);
+    text-align: left;
+    word-break: keep-all;
+}
+
+.app-howto-title {
+    margin-bottom: 6px;
+    font-weight: 700;
+}
+
+.app-howto p:last-child {
+    color: var(--muted);
+}
+
+@media screen and (max-width: 1000px) {
+    .grid.four {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media screen and (max-width: 760px) {
+    .lounge-strip {
+        padding-top: 90px;
+    }
+
+    .lounge-strip h2 {
+        font-size: 34px;
+    }
+
+    .app-stage {
+        padding: 24px 12px;
+    }
+
+    .phone-frame {
+        height: min(700px, 82vh);
+        padding: 9px;
+        border-radius: 40px;
+    }
+
+    .phone-frame iframe {
+        border-radius: 31px;
+    }
+}
+
+/* 라운지 페이지: 머리글 바로 아래라 위 여백을 줄인다 */
+.gallery.lounge {
+    padding-top: 72px;
+}
+
+/* 메뉴가 다섯 개(라운지 추가)라 좁은 화면에서도 한 줄에 들어가게 간격과 글씨를 줄인다 */
+@media screen and (max-width: 760px) {
+    .gnb {
+        gap: 10px 16px;
+    }
+
+    .gnb a {
+        font-size: 15px;
+        letter-spacing: 0.01em;
+    }
+}
